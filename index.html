@@ -30,7 +30,9 @@ input#kanji{width:5.2em;text-align:center;font:20px/1 "Hiragino Mincho ProN","Yu
 .sub{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;width:100%;padding-left:10px;border-left:1px solid var(--line)}
 main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 14px;overflow:hidden}
 #wrap{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+#stagebox{position:relative;line-height:0}
 canvas#stage{display:block;background:var(--paper);box-shadow:0 0 0 1px var(--line)}
+canvas#overlay{position:absolute;left:0;top:0;pointer-events:none}
 #legend{flex:none;font-family:'Mono',ui-monospace,monospace;font-size:12px;display:flex;gap:6px 14px;flex-wrap:wrap;justify-content:center;align-items:center}
 #legend .k{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-size:16px}
 footer{flex:none;text-align:center;font-size:11px}
@@ -48,7 +50,7 @@ footer a{color:var(--mute)}
 <header>
  <div class="bar">
   <span class="ttl">keizu</span>
-  <button id="growbtn" title="上の行から伸ばし直す（Space）">▶ Grow</button><button id="resetbtn" title="最初のテープを引き直す">⚄ Reset</button><button id="pngbtn">↓ PNG</button>
+  <button id="growbtn" title="伸ばす／止める（Space）。止めたところから続ける">▶ Grow</button><button id="restartbtn" title="上の行から伸ばし直す">↺ Restart</button><button id="resetbtn" title="最初のテープを引き直す">⚄ Reset</button><button id="pngbtn" title="いま画面にある H 行を書き出す">↓ PNG</button>
   <span id="status" class="hint">loading…</span>
   <button id="settoggle" class="toggle">Settings</button>
  </div>
@@ -67,6 +69,11 @@ footer a{color:var(--mute)}
    <button id="pcoderand" title="ルールを引き直す">⚄ Rule</button>
    <label title="部品に加えて「空」の状態を入れる（何も描かないマス＝余白ができる）"><input id="blank" type="checkbox"> Blank</label>
    <span id="ptable" class="hint"></span>
+  </div>
+  <div class="row"><span class="cat">Emerge</span>
+   <label title="並んだ部品が字の組み立てどおりになったら、その字が新しい状態になる（さらに大きな字の部品にもなる）。off：入力の字を重ねて描くだけ">Emerge <select id="emerge"><option value="off">off（入力の字を重ねて描く）</option><option value="input">input（入力の字の系図の中）</option><option value="all" selected>all（辞書のすべての字）</option></select></label>
+   <label id="lifel" title="字が生きている行数。過ぎると 1 段ほどけて、子の字・部品に戻る">Life <input id="life" type="range" min="1" max="64" step="1" value="12"><b id="lifev">12</b></label>
+   <span class="hint">横に並ぶ（2〜3 個）か、上の行の部品の下に来る（上下・囲み）と字になる。生きている字は部品をそのマスに押さえ、まわりの計算に効く</span>
   </div>
   <div class="row"><span class="cat">Map</span>
    <label title="ids：入力の字の IDS で時空を割り、領域（部品）ごとに別のルールで計算する。none：全体を 1 つのルールで">Split <select id="split"><option value="ids" selected>ids（IDS で時空を割る）</option><option value="grid">grid（時間×空間）</option><option value="bands">bands（時間の帯だけ）</option><option value="columns">columns（空間の列だけ）</option><option value="none">none（ルール 1 つ）</option></select></label>
@@ -88,6 +95,7 @@ footer a{color:var(--mute)}
    <label title="random（Blank あり）・sparse で、最初の行に部品をまく割合">Density <input id="density" type="range" min="0.01" max="0.9" step="0.01" value="0.5"><b id="densityv">0.50</b></label>
    <label>Seed <input id="seed" type="number" min="0" max="999999" value="0"></label>
    <label title="↓ PNG で書き出すときの 1 マスの大きさ（画面の表示とは別）">PNG cell <input id="pngcell" type="number" min="8" max="128" step="1" value="40"> px</label>
+   <label title="H 行を越えても止めず、古い行を上へ流す。切ると H 行で止まる"><input id="scroll" type="checkbox" checked> Scroll</label>
    <label title="Grow の速さ（行/秒）">Speed <input id="speed" type="range" min="2" max="300" step="2" value="30"><b id="speedv">30</b></label>
   </div>
   <div class="row"><span class="cat">Glyph</span>
@@ -108,7 +116,7 @@ footer a{color:var(--mute)}
   </div>
  </aside>
 <main>
- <div id="wrap"><canvas id="stage"></canvas></div>
+ <div id="wrap"><div id="stagebox"><canvas id="stage"></canvas><canvas id="overlay"></canvas></div></div>
  <div id="legend"></div>
  <footer class="hint">keizu · glyphs: <a href="https://kanjivg.tagaini.net/">KanjiVG</a> (CC BY-SA 3.0) · <a href="credits.html">出典・ライセンス</a> · see also <a href="https://ogrew.github.io/rigo/">rigo</a> / <a href="https://ogrew.github.io/naiji/">naiji</a> / <a href="https://ogrew.github.io/jigumi/">jigumi</a> / <a href="https://ogrew.github.io/ouhen/">ouhen</a></footer>
 </main>

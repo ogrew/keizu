@@ -15,6 +15,8 @@ every cell takes its three parents in the row above (left, itself, right) and be
 - **状態**：入力の字（複数可）を最上段でほどき、部品を名前でまとめて状態にする。釧路 → 金・川・足・各 の 4 状態。Blank を入れると「空」が加わる
 - **1 行ずつ下へ**：次の行のマスは、上の行の左・自分・右の部品から決める
 - **字になる**：⿰ の字は横に、⿱ の字は上の行 → 下の行に、部品が順に並ぶと、その字として描く（金の右に川で 釧、田の下に心で 思）
+- **字が字を生む（Emerge）**：辞書の字の組み立て（IDC＋部品の名前）を逆に引く表を持ち、並んだ部品が辞書の字の組み立てどおりになると、その字が新しい状態になる。入力に無い字も現れる（時計 → 昌・晶・早・詩…）。生まれた字はさらに大きな字の部品になり（木木 → 林、木 の下に 林 → 森）、寿命（Life）が来ると 1 段ほどけて部品に戻る
+- **流れ続ける**：H 行で止まらず、古い行を上へ流して伸び続ける（Scroll）。止めた画面をそのまま PNG にできる
 - **時空を割る**：時間（縦）と空間（横）を領域に割り、領域ごとに別のルールで計算する。境目では、隣どうしの柄がぶつかる
 
 ## ルール（Rule）
@@ -28,19 +30,23 @@ every cell takes its three parents in the row above (left, itself, right) and be
 
 ## 使い方
 
-- **▶ Grow**（Space）：上の行から伸ばし直す・**⚄ Reset**：最初のテープを引き直す・**↓ PNG**：書き出す
+- **▶ Grow / ❚❚ Stop**（Space）：伸ばす／止める（止めたところから続ける）・**↺ Restart**：上の行から伸ばし直す・**⚄ Reset**：最初のテープを引き直す・**↓ PNG**：いま画面にある H 行を書き出す
 - **KANJI**：Kanji（複数字を入れられる）、⚄ Kanji（2 字をランダムに）、Depth（何段目までほどくか）
 - **RULE**：Rule、Rule #、⚄ Rule、Blank（「空」の状態を入れる）
+- **EMERGE**：Emerge（off：入力の字を重ねて描くだけ／input：入力の字の木の中の組み立てだけ／all：辞書のすべての字）、Life（字が生きている行数）
+  - 横に 2〜3 個並ぶ（⿰ ⿲）か、上の行の単位が下の行の単位の幅に収まる（⿱・囲み。上が外側）と字になる。名前の無い節は組み立て（⿰日日）を名前にする
+  - 生きている字は、字になったときの部品をそのマスに押さえる（まわりの計算はそれを読む）。ほどけた行では、そのマスは字にならない
 - **MAP**：Split（時空の割り方）
   - ids：入力の字の IDS で割る。⿱ は時間の帯、⿰ は空間の列、囲みは内側の四角。部品（領域）ごとにルールの種類と Rule # を変えられる。Join（複数字を上から＝時間／左から＝空間に並べる）、Frame（囲みの厚み）
   - grid / bands / columns：IDS を使わず、時間の帯と空間の列で割る。Bands、Columns、Irregular（境目をずらす。grid では帯ごとに列の位置も変わる）、Types（same／mixed）
   - none：ルール 1 つ
   - Blend（境目のぼかし）、Revive（行が全部同じ状態で止まったらまき直す。band なら帯の切り替わりでも）、Show（境目と領域の名前を重ねる。PNG には入らない）
-- **TAPE**：Width、Aspect、Init（random / sparse / single）、Density、Seed、PNG cell（書き出すときの 1 マスの px）、Speed
+- **TAPE**：Width、Aspect、Init（random / sparse / single）、Density、Seed、PNG cell（書き出すときの 1 マスの px）、Scroll（切ると H 行で止まる）、Speed
+  - 時空の地図（Split）と C3 の字形は H 行ごとに繰り返す
 - **GLYPH**：Stroke、Pad、Spell（字になったところを kanji / ink / off）、Fade（字になっていない部品の薄さ）、Tone、Ink、Paper
 - **INJECT**：C3（最初の字の字形をラスタ化し、字形の上で部品を 1 つ先へずらす）、Mix、Strength、Weight、Area
 
-画面では、結果をウィンドウに収まる大きさで描く。↓ PNG は PNG cell の大きさで描き直して書き出し、下部中央に `credits: ogrew.github.io/keizu/credits.html` の 1 行を小さく入れる。
+画面では、いちばん新しい H 行をウィンドウに収まる大きさで描く。↓ PNG はその H 行を（まだ H 行に満たなければ H 行まで伸ばしてから）PNG cell の大きさで描き直して書き出し、下部中央に `credits: ogrew.github.io/keizu/credits.html` の 1 行を小さく入れる。
 
 ## ファイル
 
