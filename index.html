@@ -96,7 +96,7 @@ footer a{color:var(--mute)}
    <label>Seed <input id="seed" type="number" min="0" max="999999" value="0"></label>
    <label title="↓ PNG で書き出すときの 1 マスの大きさ（画面の表示とは別）">PNG cell <input id="pngcell" type="number" min="8" max="128" step="1" value="40"> px</label>
    <label title="H 行を越えても止めず、古い行を上へ流す。切ると H 行で止まる"><input id="scroll" type="checkbox" checked> Scroll</label>
-   <label title="Grow の速さ（行/秒）">Speed <input id="speed" type="range" min="2" max="300" step="2" value="30"><b id="speedv">30</b></label>
+   <label title="Grow の速さ（行/秒）。画面が埋まるまで（最初の H 行）は速く伸ばす">Speed <input id="speed" type="range" min="1" max="12" step="1" value="6"><b id="speedv">6</b></label>
   </div>
   <div class="row"><span class="cat">Glyph</span>
    <label>Stroke <input id="sw" type="range" min="0.03" max="0.16" step="0.005" value="0.07"><b id="swv">0.070</b></label>

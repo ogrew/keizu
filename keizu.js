@@ -289,9 +289,13 @@ function setPlaying(p){ playing=p; acc=0; $('growbtn').textContent=p?'❚❚ Sto
 function advance(n){ const old=S.T; for(let i=0;i<n;i++)step(S); paint(old); legend(); status(); }
 function restart(){ compute(); drawAll(); setPlaying(true); }
 function refill(){ compute(); while(S.T<S.H)step(S); drawAll(); legend(); } // 計算に関わる設定を変えたとき：すぐ H 行まで伸ばして見せる（再生中ならそのまま続ける）
-function loop(ts){ if(playing&&S){ const dt=lastT===null?0:Math.min(0.1,(ts-lastT)/1000); acc+=dt*(+$('speed').value); let n=Math.floor(acc);
-    if(n>0){ acc-=n; const scroll=$('scroll').checked; if(!scroll)n=Math.min(n,S.H-S.T);
+// 速さ：画面が埋まるまで（行 H まで）は約 1.5 秒で埋まる速さ、そのあとは Speed（行/秒）
+const FILL_SEC=1.5;
+function loop(ts){ if(playing&&S){ const dt=lastT===null?0:Math.min(0.1,(ts-lastT)/1000), filling=S.T<S.H, scroll=$('scroll').checked, sp=+$('speed').value;
+    acc+=dt*(filling?Math.max(sp,S.H/FILL_SEC):sp); let n=Math.floor(acc);
+    if(n>0){ acc-=n; if(filling||!scroll)n=Math.min(n,S.H-S.T);
       if(n>0){ const old=S.T; for(let i=0;i<n;i++)step(S); paint(old); }
+      if(filling&&S.T>=S.H)acc=0; // 埋まったところで Speed に切り替える（速いぶんの端数を持ち越さない）
       if(!scroll&&S.T>=S.H)setPlaying(false); status(); if(ts-lastLegend>250||!playing){ lastLegend=ts; legend(); } } }
   lastT=ts; requestAnimationFrame(loop); }
 
@@ -350,5 +354,7 @@ document.addEventListener('keydown',e=>{ if(['INPUT','SELECT'].includes(e.target
 let settingsOpen=true; $('settoggle').onclick=()=>{ settingsOpen=!settingsOpen; $('settings').style.display=settingsOpen?'':'none'; $('settoggle').classList.toggle('on',!settingsOpen); if(S)drawAll(); };
 window.addEventListener('resize',()=>{ if(S)drawAll(); }); // 領域の大きさが変わったら描き直す（テープはそのまま）
 readouts();
-fetch('jukugo.json').then(r=>r.json()).then(d=>{ JUKUGO=d.w.split(' '); }).catch(()=>{}); // 読めなければ 熟語 でも 2 字 と同じ引き方になる
-fetch('chars.json').then(r=>r.json()).then(d=>{ DATA=d; buildVoc(); if(innerWidth<=820)$('settoggle').click(); restart(); requestAnimationFrame(loop); }); // スマホでは Settings を畳んで始める（ouhen と同じ）
+// 最初の字は熟語からランダムに（jukugo.json が読めなければ入力欄の字のまま）。スマホでは Settings を畳んで始める（ouhen と同じ）
+Promise.all([fetch('chars.json').then(r=>r.json()),fetch('jukugo.json').then(r=>r.json()).catch(()=>null)]).then(([d,j])=>{ DATA=d; buildVoc();
+  if(j){ JUKUGO=j.w.split(' '); $('kanji').value=JUKUGO[Math.floor(Math.random()*JUKUGO.length)]; } // 読めなければ ⚄ Kanji の 熟語 は 2 字 と同じ引き方になる
+  if(innerWidth<=820)$('settoggle').click(); restart(); requestAnimationFrame(loop); });

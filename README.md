@@ -41,7 +41,7 @@ every cell takes its three parents in the row above (left, itself, right) and be
   - grid / bands / columns：IDS を使わず、時間の帯と空間の列で割る。Bands、Columns、Irregular（境目をずらす。grid では帯ごとに列の位置も変わる）、Types（same／mixed）
   - none：ルール 1 つ
   - Blend（境目のぼかし）、Revive（行が全部同じ状態で止まったらまき直す。band なら帯の切り替わりでも）、Show（境目と領域の名前を重ねる。初期は OFF。PNG には入らない）
-- **TAPE**：Width、Aspect、Init（random / sparse / single）、Density、Seed、PNG cell（書き出すときの 1 マスの px）、Scroll（切ると H 行で止まる）、Speed
+- **TAPE**：Width、Aspect、Init（random / sparse / single）、Density、Seed、PNG cell（書き出すときの 1 マスの px）、Scroll（切ると H 行で止まる）、Speed（1〜12 行/秒。画面が埋まるまでの最初の H 行は約 1.5 秒で速く伸ばす）
   - 時空の地図（Split）と C3 の字形は H 行ごとに繰り返す
 - **GLYPH**：Stroke、Pad、Spell（字になったところを kanji / ink / off）、Fade（字になっていない部品の薄さ）、Tone、Ink、Paper
 - **INJECT**：C3（最初の字の字形をラスタ化し、字形の上で部品を 1 つ先へずらす）、Mix、Strength、Weight、Area
