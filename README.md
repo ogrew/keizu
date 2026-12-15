@@ -1,0 +1,79 @@
+# keizu — 系図
+
+系図（けいず）：親から子へ、代々のつながりを書き連ねた図。
+
+漢字を IDC（漢字構成記述文字）の木にほどき、その部品を状態にした 1 次元セル・オートマトンを、上の行から 1 行ずつ下へ書き連ねる。
+どのマスも、上の行の 3 マス（左・自分・右）を親として、次の部品が決まる。並んだ部品が字の形どおりになったところは、その字として現れる。
+
+kanji are broken down into their parts along the tree of ideographic description characters, and the parts become the states of a one-dimensional cellular automaton, written out one row at a time from top to bottom.
+every cell takes its three parents in the row above (left, itself, right) and becomes the next part. where the parts happen to line up in the shape of a real kanji, the kanji appears.
+
+**https://ogrew.github.io/keizu/**
+
+## 仕組み
+
+- **状態**：入力の字（複数可）を最上段でほどき、部品を名前でまとめて状態にする。釧路 → 金・川・足・各 の 4 状態。Blank を入れると「空」が加わる
+- **1 行ずつ下へ**：次の行のマスは、上の行の左・自分・右の部品から決める
+- **字になる**：⿰ の字は横に、⿱ の字は上の行 → 下の行に、部品が順に並ぶと、その字として描く（金の右に川で 釧、田の下に心で 思）
+- **時空を割る**：時間（縦）と空間（横）を領域に割り、領域ごとに別のルールで計算する。境目では、隣どうしの柄がぶつかる
+
+## ルール（Rule）
+
+| Rule | 使う情報 | |
+|---|---|---|
+| sum | 左・自分・右の ID の合計 | 合計 → 次の部品の表。Rule # が表そのもの（K 進数の各桁） |
+| table | 左・自分・右の並び（K³ 通り） | 並びごとに次の部品を決めた表。Rule # はその種 |
+| cyclic | 部品の輪の順番 | 左か右に「輪の次の部品」があれば進む |
+| bond | 字になる相手（IDC の組） | 左の部品の「右に来る相手」、右の部品の「左に来る相手」に寄る。無ければ上の部品の「下に来る相手」、それも無ければ表 |
+
+## 使い方
+
+- **▶ Grow**（Space）：上の行から伸ばし直す・**⚄ Reset**：最初のテープを引き直す・**↓ PNG**：書き出す
+- **KANJI**：Kanji（複数字を入れられる）、⚄ Kanji（2 字をランダムに）、Depth（何段目までほどくか）
+- **RULE**：Rule、Rule #、⚄ Rule、Blank（「空」の状態を入れる）
+- **MAP**：Split（時空の割り方）
+  - ids：入力の字の IDS で割る。⿱ は時間の帯、⿰ は空間の列、囲みは内側の四角。部品（領域）ごとにルールの種類と Rule # を変えられる。Join（複数字を上から＝時間／左から＝空間に並べる）、Frame（囲みの厚み）
+  - grid / bands / columns：IDS を使わず、時間の帯と空間の列で割る。Bands、Columns、Irregular（境目をずらす。grid では帯ごとに列の位置も変わる）、Types（same／mixed）
+  - none：ルール 1 つ
+  - Blend（境目のぼかし）、Revive（行が全部同じ状態で止まったらまき直す。band なら帯の切り替わりでも）、Show（境目と領域の名前を重ねる。PNG には入らない）
+- **TAPE**：Width、Aspect、Init（random / sparse / single）、Density、Seed、PNG cell（書き出すときの 1 マスの px）、Speed
+- **GLYPH**：Stroke、Pad、Spell（字になったところを kanji / ink / off）、Fade（字になっていない部品の薄さ）、Tone、Ink、Paper
+- **INJECT**：C3（最初の字の字形をラスタ化し、字形の上で部品を 1 つ先へずらす）、Mix、Strength、Weight、Area
+
+画面では、結果をウィンドウに収まる大きさで描く。↓ PNG は PNG cell の大きさで描き直して書き出し、下部中央に `credits: ogrew.github.io/keizu/credits.html` の 1 行を小さく入れる。
+
+## ファイル
+
+| file | |
+|---|---|
+| `index.html` / `keizu.js` | 本体（Canvas 2D） |
+| `chars.json` | 字ごとの IDC の木と画（`src/build_chars.py` で生成） |
+| `favicon.svg` | アイコン |
+| `mono.woff2`, `mono-bold.woff2` | JetBrains Mono (OFL 1.1) |
+| `src/build_chars.py` | `chars.json` の生成スクリプト |
+| `credits.html`, `credits.txt`, `THIRD_PARTY_NOTICES.md`, `licenses/` | 出典・ライセンスの案内と原文 |
+
+ビルド工程はない。静的ファイルをそのまま置けば動く。
+
+## データと謝辞
+
+- 字形・部品の木：[KanjiVG](https://kanjivg.tagaini.net/) © Ulrich Apel — [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+- 字の選択（常用・人名用）と並び順：[KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) © EDRDG — [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)（[kanji-data](https://github.com/davidluzgouveia/kanji-data) 経由）
+- フォント：[JetBrains Mono](https://www.jetbrains.com/lp/mono/) — SIL OFL 1.1
+
+## ライセンス
+
+自作コードは MIT License。外部のフォント・データには、それぞれの配布条件が適用されます。
+
+[出典・第三者ライセンス](THIRD_PARTY_NOTICES.md)に、対象ファイル、著作権表示、加工内容、元データを記載しています。原文は `licenses/` に同梱しています。`chars.json` は KanjiVG（と KANJIDIC2）の派生物です。
+
+↓ PNG で書き出した画像には、下部中央に `credits: ogrew.github.io/keizu/credits.html` の 1 行を小さく自動表示します。
+
+画像を公開するときの表示例は [credits.txt](credits.txt)、画面から読める案内は [出典・ライセンス](https://ogrew.github.io/keizu/credits.html)を参照してください。
+
+## 関連
+
+- [rigo](https://ogrew.github.io/rigo/) — 漢字を部品にほどき、部品を別の字へ渡す装置
+- [naiji](https://ogrew.github.io/naiji/) — IDS の骨格に字を入れ子にして、無い字を組み立てる装置
+- [jigumi](https://ogrew.github.io/jigumi/) — 漢字の部品をブロックとして敷き詰める装置
+- [ouhen](https://ogrew.github.io/ouhen/) — 漢字の部品を IDC の形どおりの塊にして、グリッドの上を行き来させる装置

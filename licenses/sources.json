@@ -1,0 +1,38 @@
+{
+  "review_date": "2026-11-26",
+  "copied_from": "CC-BY-SA-3.0.txt / JetBrains-Mono-OFL.txt: https://github.com/ogrew/ouhen/tree/main/licenses ; CC-BY-SA-4.0.txt / EDRDG-LICENCE.txt / KANJIDIC-Documentation.txt / kanji-data-MIT.txt: https://github.com/ogrew/rigo/tree/main/licenses (2026-12-15, SHA-256 verified against the values below)",
+  "files": {
+    "CC-BY-SA-3.0.txt": {
+      "url": "https://creativecommons.org/licenses/by-sa/3.0/legalcode.txt",
+      "sha256": "3f941b3b89cf7b8370ceb83cc76d2120d471b58735d8ca60238a751a48d7f72f",
+      "bytes": 22240
+    },
+    "JetBrains-Mono-OFL.txt": {
+      "url": "https://raw.githubusercontent.com/JetBrains/JetBrainsMono/19371302b95d218af43299bce79ddbddd0bc364d/OFL.txt",
+      "sha256": "a76abf002c49097d146e86740a3105a5d00450b1592e820a1109a8c5680cd697",
+      "bytes": 4399
+    },
+    "CC-BY-SA-4.0.txt": {
+      "url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode.txt",
+      "sha256": "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5",
+      "bytes": 20138
+    },
+    "EDRDG-LICENCE.txt": {
+      "url": "https://www.edrdg.org/edrdg/licence.html",
+      "sha256": "8580317bc0c0f5fed809d4bbc0f4be0e78f933bcaf3b4ca56767388bce2d1a4e",
+      "bytes": 9337,
+      "transcription": true
+    },
+    "KANJIDIC-Documentation.txt": {
+      "url": "https://www.edrdg.org/wiki/KANJIDIC_Project.html",
+      "sha256": "71559799a26b4fa1aaaa8c259f4392cabac0d74b26f9493b7456435ba46ed90b",
+      "bytes": 35507,
+      "transcription": true
+    },
+    "kanji-data-MIT.txt": {
+      "url": "https://raw.githubusercontent.com/davidluzgouveia/kanji-data/00fd7079c3890f430759536f91aa5e854ec0ca4f/LICENSE",
+      "sha256": "4c4fe92a5adf9df114ca9f04e50329d4565c3ce511660e934cb01eb110e2ca6e",
+      "bytes": 1070
+    }
+  }
+}

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>keizu</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:'Mono';src:url('mono.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Mono';src:url('mono-bold.woff2') format('woff2');font-weight:700;font-display:swap}
+:root{--fg:#111;--mute:#777;--line:#ddd;--paper:#fff;--bg:#f4f4f4}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.5 -apple-system,"Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--fg)}
+/* デスクトップ：上にバー、その下を左右に分ける（左 Settings・右 結果）。画面 1 枚に収める */
+body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{flex:none;color:var(--mute)}
+.bar{padding:8px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--paper);border-bottom:1px solid var(--line)}
+.toggle{margin-left:auto}
+.ttl{font-family:'Mono',ui-monospace,monospace;font-weight:700;letter-spacing:.08em;color:var(--fg)}
+.area{flex:1;min-height:0;display:flex}
+#settings{width:340px;flex:none;overflow-y:auto;border-right:1px solid var(--line);color:var(--mute);font-size:12px}
+.row{padding:8px 14px 10px;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;border-top:1px dashed var(--line)}
+.row:first-child{border-top:none}
+.cat{font-family:'Mono',ui-monospace,monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg);width:100%;flex:none}
+label{display:flex;gap:6px;align-items:center;white-space:nowrap;flex:none}
+label b{display:inline-block;min-width:2.8em;text-align:right;font-family:'Mono',ui-monospace,monospace;font-weight:500;font-variant-numeric:tabular-nums}
+button,select,input[type=text],input[type=number]{font:inherit;border:1px solid var(--line);background:var(--paper);color:var(--fg);padding:3px 7px;border-radius:2px}
+button{cursor:pointer} button:hover{border-color:var(--fg)} button.on{background:var(--fg);color:var(--paper)}
+select{max-width:300px}
+input[type=range]{width:84px;flex:none} input[type=number]{width:70px}
+input#kanji{width:5.2em;text-align:center;font:20px/1 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;padding:2px 4px}
+.hint{color:var(--mute);font-size:11px;line-height:1.45;white-space:normal}
+.sub{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;width:100%;padding-left:10px;border-left:1px solid var(--line)}
+main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 14px;overflow:hidden}
+#wrap{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+canvas#stage{display:block;background:var(--paper);box-shadow:0 0 0 1px var(--line)}
+#legend{flex:none;font-family:'Mono',ui-monospace,monospace;font-size:12px;display:flex;gap:6px 14px;flex-wrap:wrap;justify-content:center;align-items:center}
+#legend .k{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-size:16px}
+footer{flex:none;text-align:center;font-size:11px}
+footer a{color:var(--mute)}
+/* スマホ：今までどおり上下（上に Settings、下に結果） */
+@media (max-width:820px){
+ body{height:auto;overflow:auto}
+ .area{flex-direction:column}
+ #settings{width:auto;overflow:visible;border-right:none;border-bottom:1px solid var(--line)}
+ .cat{width:60px}
+ main{overflow:visible}
+ #wrap{flex:none}
+}
+</style></head><body>
+<header>
+ <div class="bar">
+  <span class="ttl">keizu</span>
+  <button id="growbtn" title="上の行から伸ばし直す（Space）">▶ Grow</button><button id="resetbtn" title="最初のテープを引き直す">⚄ Reset</button><button id="pngbtn">↓ PNG</button>
+  <span id="status" class="hint">loading…</span>
+  <button id="settoggle" class="toggle">Settings</button>
+ </div>
+</header>
+<div class="area">
+ <aside id="settings">
+  <div class="row"><span class="cat">Kanji</span>
+   <label title="複数字を入れると、部品をまとめて状態にする（釧路 → 金・川・足・各）">Kanji <input id="kanji" type="text" value="釧路" maxlength="8"></label>
+   <button id="randk" title="ほどける字から 2 字をランダムに選ぶ">⚄ Kanji</button>
+   <label title="何段目までほどくか。1 は最上段で 2 つ（3 つ）に分ける">Depth <input id="depth" type="range" min="1" max="4" step="1" value="1"><b id="depthv">1</b></label>
+   <span id="kinfo" class="hint"></span>
+  </div>
+  <div class="row"><span class="cat">Rule</span>
+   <label title="Split=ids では、部品ごとのルールの既定の種類（下の Map で部品ごとに変えられる）">Rule <select id="prule"><option value="sum" selected>sum（ID の合計で引く表）</option><option value="table">table（3 マスの並びごとの表）</option><option value="cyclic">cyclic（隣が次の部品なら進む）</option><option value="bond">bond（字になる相手に寄る）</option></select></label>
+   <label title="Split=none：ルールの番号（sum では表そのもの、table / bond では表を作る種）。Split=ids：部品ごとの番号をまとめてずらす種。空欄なら字・部品から決める">Rule # <input id="pcode" type="text" value="" placeholder="auto" style="width:120px;font-family:Mono,ui-monospace,monospace"></label>
+   <button id="pcoderand" title="ルールを引き直す">⚄ Rule</button>
+   <label title="部品に加えて「空」の状態を入れる（何も描かないマス＝余白ができる）"><input id="blank" type="checkbox"> Blank</label>
+   <span id="ptable" class="hint"></span>
+  </div>
+  <div class="row"><span class="cat">Map</span>
+   <label title="ids：入力の字の IDS で時空を割り、領域（部品）ごとに別のルールで計算する。none：全体を 1 つのルールで">Split <select id="split"><option value="ids" selected>ids（IDS で時空を割る）</option><option value="grid">grid（時間×空間）</option><option value="bands">bands（時間の帯だけ）</option><option value="columns">columns（空間の列だけ）</option><option value="none">none（ルール 1 つ）</option></select></label>
+   <span id="mapopts" class="sub"><span id="idsopts" style="display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center"><label title="複数字の並べ方。上から順に（時間で割る）／左から順に（空間で割る）">Join <select id="join"><option value="⿱" selected>縦（上から順に＝時間）</option><option value="⿰">横（左から順に＝空間）</option></select></label>
+    <label title="囲みの外側の厚み（領域の幅・高さに対する割合）">Frame <input id="frame" type="range" min="0.06" max="0.4" step="0.01" value="0.2"><b id="framev">0.20</b></label></span>
+    <span id="gridopts" style="display:none;gap:8px 12px;flex-wrap:wrap;align-items:center"><label id="nbandsl" title="時間（縦）を割る帯の数">Bands <input id="nbands" type="range" min="1" max="12" step="1" value="4"><b id="nbandsv">4</b></label>
+     <label id="ncolsl" title="空間（横）を割る列の数">Columns <input id="ncols" type="range" min="1" max="8" step="1" value="3"><b id="ncolsv">3</b></label>
+     <label title="境目の位置を乱数でずらす。grid では帯ごとに列の位置も変わる（レンガ積み）"><input id="irregular" type="checkbox" checked> Irregular</label>
+     <label title="ブロックごとのルールの種類。same：すべて Rule の種類（番号だけ変わる）／mixed：sum・bond・cyclic・table を混ぜる">Types <select id="types"><option value="same" selected>same</option><option value="mixed">mixed</option></select></label></span>
+    <label title="境目のぼかし（マス）。0 ならきっぱり切り替える">Blend <input id="blend" type="range" min="0" max="8" step="1" value="0"><b id="blendv">0</b></label>
+    <label title="dead：行が全部同じ状態で止まったら（空だけ・1 つの部品だけ）、まき直して続ける。band：時間の境目（帯の切り替わり）でも毎回まき直し、帯ごとに新しく始める">Revive <select id="revive"><option value="dead" selected>dead</option><option value="band">band</option><option value="off">off</option></select></label>
+    <label title="領域の境目と、部品・ルールの名前を重ねる"><input id="mapov" type="checkbox" checked> Show</label>
+    <div id="regions" style="display:flex;flex-direction:column;gap:6px;width:100%"></div></span>
+  </div>
+  <div class="row"><span class="cat">Tape</span>
+   <label title="1 行のマスの数">Width <input id="w" type="range" min="6" max="200" step="1" value="24"><b id="wv">24</b></label>
+   <label>Aspect <select id="aspect"><option value="1.5" selected>2:3</option><option value="1.333">3:4</option><option value="1">1:1</option><option value="1.777">9:16</option><option value="0.75">4:3</option><option value="3">1:3</option></select></label>
+   <label>Init <select id="init"><option value="random" selected>random</option><option value="sparse">sparse</option><option value="single">single</option></select></label>
+   <label title="random（Blank あり）・sparse で、最初の行に部品をまく割合">Density <input id="density" type="range" min="0.01" max="0.9" step="0.01" value="0.5"><b id="densityv">0.50</b></label>
+   <label>Seed <input id="seed" type="number" min="0" max="999999" value="0"></label>
+   <label title="↓ PNG で書き出すときの 1 マスの大きさ（画面の表示とは別）">PNG cell <input id="pngcell" type="number" min="8" max="128" step="1" value="40"> px</label>
+   <label title="Grow の速さ（行/秒）">Speed <input id="speed" type="range" min="2" max="300" step="2" value="30"><b id="speedv">30</b></label>
+  </div>
+  <div class="row"><span class="cat">Glyph</span>
+   <label>Stroke <input id="sw" type="range" min="0.03" max="0.16" step="0.005" value="0.07"><b id="swv">0.070</b></label>
+   <label>Pad <input id="pad" type="range" min="0" max="0.3" step="0.01" value="0.08"><b id="padv">0.08</b></label>
+   <label title="並んだ部品が字の形どおりになったところ（⿰ は横、⿱ は上の行→下の行）を字として描く">Spell <select id="spell"><option value="kanji" selected>kanji</option><option value="ink">ink（部品のまま濃く）</option><option value="off">off</option></select></label>
+   <label title="字になっていない部品の薄さ（0 で字と同じ濃さ）">Fade <input id="fade" type="range" min="0" max="0.85" step="0.01" value="0"><b id="fadev">0</b></label>
+   <label title="部品ごとに薄い地の色を敷く"><input id="tone" type="checkbox"> Tone</label>
+   <label>Ink <input id="ink" type="color" value="#111111"></label>
+   <label>Paper <input id="paper" type="color" value="#ffffff"></label>
+  </div>
+  <div class="row"><span class="cat">Inject</span>
+   <label title="最初の字の字形をラスタ化し、字形の上で部品を 1 つ先へずらす"><input id="inject" type="checkbox"> C3 — 字形を混ぜる</label>
+   <span id="injopts" class="sub" style="display:none"><label>Mix <select id="mixm"><option value="edge" selected>edge（輪郭の行だけ）</option><option value="xor">xor（字形の上は毎行）</option><option value="or">or（最後の部品で上書き）</option></select></label>
+    <label>Strength <input id="strength" type="range" min="0.05" max="1" step="0.05" value="1"><b id="strengthv">1.00</b></label>
+    <label>Weight <input id="gw" type="range" min="0.02" max="0.2" step="0.005" value="0.08"><b id="gwv">0.080</b></label>
+    <label>Area <select id="garea"><option value="keep" selected>keep（正方形で中央）</option><option value="stretch">stretch（全体）</option></select></label></span>
+  </div>
+ </aside>
+<main>
+ <div id="wrap"><canvas id="stage"></canvas></div>
+ <div id="legend"></div>
+ <footer class="hint">keizu · glyphs: <a href="https://kanjivg.tagaini.net/">KanjiVG</a> (CC BY-SA 3.0) · <a href="credits.html">出典・ライセンス</a> · see also <a href="https://ogrew.github.io/rigo/">rigo</a> / <a href="https://ogrew.github.io/naiji/">naiji</a> / <a href="https://ogrew.github.io/jigumi/">jigumi</a> / <a href="https://ogrew.github.io/ouhen/">ouhen</a></footer>
+</main>
+</div>
+<script src="keizu.js"></script>
+</body></html>
