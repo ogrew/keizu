@@ -31,7 +31,7 @@ every cell takes its three parents in the row above (left, itself, right) and be
 ## 使い方
 
 - **▶ Grow / ❚❚ Stop**（Space）：伸ばす／止める（止めたところから続ける）・**↺ Restart**：上の行から伸ばし直す・**⚄ Reset**：最初のテープを引き直す・**↓ PNG**：いま画面にある H 行を書き出す
-- **KANJI**：Kanji（複数字を入れられる）、⚄ Kanji（ランダムに選ぶ。熟語：よく使う 2 字の熟語から／2 字：字の一覧から 1 字ずつ別々に）
+- **KANJI**：Kanji（複数字を入れられる。開くたびに熟語からランダムに 1 つ）、⚄ Kanji（ランダムに選ぶ。熟語：よく使う 2 字の熟語から／2 字：字の一覧から 1 字ずつ別々に）
 - **RULE**：Rule（Split=none と、Types=same の grid / bands / columns で使う種類）、Rule #、⚄ Rule、Blank（「空」の状態を入れる）。Split=ids では Rule は出さず、Rule # と ⚄ Rule は手で変えていない部品のルールをまとめて引き直す
 - **EMERGE**：Emerge（off：入力の字を重ねて描くだけ／input：入力の字の木の中の組み立てだけ／all：辞書のすべての字）、Life（字が生きている行数）
   - 横に 2〜3 個並ぶ（⿰ ⿲）か、上の行の単位が下の行の単位の幅に収まる（⿱・囲み。上が外側）と字になる。名前の無い節は組み立て（⿰日日）を名前にする
