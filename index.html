@@ -78,7 +78,7 @@ footer a{color:var(--mute)}
      <label title="ブロックごとのルールの種類。same：すべて Rule の種類（番号だけ変わる）／mixed：sum・bond・cyclic・table を混ぜる">Types <select id="types"><option value="same" selected>same</option><option value="mixed">mixed</option></select></label></span>
     <label title="境目のぼかし（マス）。0 ならきっぱり切り替える">Blend <input id="blend" type="range" min="0" max="8" step="1" value="0"><b id="blendv">0</b></label>
     <label title="dead：行が全部同じ状態で止まったら（空だけ・1 つの部品だけ）、まき直して続ける。band：時間の境目（帯の切り替わり）でも毎回まき直し、帯ごとに新しく始める">Revive <select id="revive"><option value="dead" selected>dead</option><option value="band">band</option><option value="off">off</option></select></label>
-    <label title="領域の境目と、部品・ルールの名前を重ねる"><input id="mapov" type="checkbox" checked> Show</label>
+    <label title="領域の境目と、部品・ルールの名前を重ねる"><input id="mapov" type="checkbox"> Show</label>
     <div id="regions" style="display:flex;flex-direction:column;gap:6px;width:100%"></div></span>
   </div>
   <div class="row"><span class="cat">Tape</span>
