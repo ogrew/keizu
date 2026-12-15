@@ -76,13 +76,12 @@ footer a{color:var(--mute)}
    <span class="hint">横に並ぶ（2〜3 個）か、上の行の部品の下に来る（上下・囲み）と字になる。生きている字は部品をそのマスに押さえ、まわりの計算に効く</span>
   </div>
   <div class="row"><span class="cat">Map</span>
-   <label title="ids：入力の字の IDS で時空を割り、領域（部品）ごとに別のルールで計算する。none：全体を 1 つのルールで">Split <select id="split"><option value="ids" selected>ids（IDS で時空を割る）</option><option value="grid">grid（時間×空間）</option><option value="bands">bands（時間の帯だけ）</option><option value="columns">columns（空間の列だけ）</option><option value="none">none（ルール 1 つ）</option></select></label>
-   <span id="mapopts" class="sub"><span id="idsopts" style="display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center"><label title="複数字の並べ方。上から順に（時間で割る）／左から順に（空間で割る）">Join <select id="join"><option value="⿱" selected>縦（上から順に＝時間）</option><option value="⿰">横（左から順に＝空間）</option></select></label>
-    <label title="囲みの外側の厚み（領域の幅・高さに対する割合）">Frame <input id="frame" type="range" min="0.06" max="0.4" step="0.01" value="0.2"><b id="framev">0.20</b></label></span>
-    <span id="gridopts" style="display:none;gap:8px 12px;flex-wrap:wrap;align-items:center"><label id="nbandsl" title="時間（縦）を割る帯の数">Bands <input id="nbands" type="range" min="1" max="12" step="1" value="4"><b id="nbandsv">4</b></label>
-     <label id="ncolsl" title="空間（横）を割る列の数">Columns <input id="ncols" type="range" min="1" max="8" step="1" value="3"><b id="ncolsv">3</b></label>
-     <label title="境目の位置を乱数でずらす。grid では帯ごとに列の位置も変わる（レンガ積み）"><input id="irregular" type="checkbox" checked> Irregular</label>
-     <label title="ブロックごとのルールの種類。same：すべて Rule の種類（番号だけ変わる）／mixed：sum・bond・cyclic・table を混ぜる">Types <select id="types"><option value="same" selected>same</option><option value="mixed">mixed</option></select></label></span>
+   <label title="時間をランダムな長さの帯に割り、帯ごとに全幅で 1 つのルールを使う。ids：入力の字の部品を IDS の順に 1 つずつ帯にする（ルールは部品ごと）。none：全体を 1 つのルールで">Split <select id="split"><option value="ids" selected>ids（部品の順に帯を切り替える）</option><option value="bands">bands（帯ごとに新しいルール）</option><option value="grid">grid（帯の中を列に割る）</option><option value="columns">columns（列だけ。時間では切り替えない）</option><option value="none">none（ルール 1 つ）</option></select></label>
+   <span id="mapopts" class="sub"><span id="idshint" class="hint">部品を IDS の順（左→右、上→下、外→内）に帯にする。境目の形は前後の部品の共通の親：⿱ はまっすぐ、⿰ は左から順に、囲みは内側が先で閉じた辺があとから</span>
+    <label id="bandl" title="1 本の帯（同じルールが続く行数）の長さ。Irregular なら 0.35〜1.65 倍のランダムな長さ">Band <input id="band" type="range" min="20" max="400" step="10" value="120"><b id="bandv">120</b></label>
+    <label id="ncolsl" title="空間（横）を割る列の数">Columns <input id="ncols" type="range" min="1" max="8" step="1" value="3"><b id="ncolsv">3</b></label>
+    <label title="帯の長さ（と列の幅）を乱数でばらつかせる。grid では帯ごとに列の位置も変わる"><input id="irregular" type="checkbox" checked> Irregular</label>
+    <label id="typesl" title="帯（ブロック）ごとのルールの種類。same：すべて Rule の種類／mixed：sum・table・cyclic・bond から引く">Types <select id="types"><option value="same" selected>same</option><option value="mixed">mixed</option></select></label>
     <label title="境目のぼかし（マス）。0 ならきっぱり切り替える">Blend <input id="blend" type="range" min="0" max="8" step="1" value="0"><b id="blendv">0</b></label>
     <label title="dead：行が全部同じ状態で止まったら（空だけ・1 つの部品だけ）、まき直して続ける。band：時間の境目（帯の切り替わり）でも毎回まき直し、帯ごとに新しく始める">Revive <select id="revive"><option value="dead" selected>dead</option><option value="band">band</option><option value="off">off</option></select></label>
     <label title="領域の境目と、部品・ルールの名前を重ねる"><input id="mapov" type="checkbox"> Show</label>
