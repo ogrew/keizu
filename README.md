@@ -29,7 +29,7 @@ every cell takes its three parents in the row above (left, itself, right) and be
 ## 使い方
 
 - **▶ Grow**（Space）：上の行から伸ばし直す・**⚄ Reset**：最初のテープを引き直す・**↓ PNG**：書き出す
-- **KANJI**：Kanji（複数字を入れられる）、⚄ Kanji（2 字をランダムに）、Depth（何段目までほどくか）
+- **KANJI**：Kanji（複数字を入れられる）、⚄ Kanji（2 字をランダムに）、Depth（何段目までほどくか。字を変えると、その字の最大の段に合わせる）
 - **RULE**：Rule（Split=none と、Types=same の grid / bands / columns で使う種類）、Rule #、⚄ Rule、Blank（「空」の状態を入れる）。Split=ids では Rule は出さず、Rule # と ⚄ Rule は手で変えていない部品のルールをまとめて引き直す
 - **MAP**：Split（時空の割り方）
   - ids：入力の字の IDS で割る。⿱ は時間の帯、⿰ は空間の列、囲みは内側の四角。部品（領域）ごとのルールは、種類も番号もランダムに決まる（部品名と Rule # から。4 種が同じ確率）。Map の欄で部品ごとに手で変えられ、変えた部品は「手動」になって Rule # や ⚄ Rule では変わらない（↺ で全部ランダムに戻す）。Join（複数字を上から＝時間／左から＝空間に並べる）、Frame（囲みの厚み）
