@@ -49,8 +49,7 @@ def merge_kids(n):
             seen[key] = g
         out.append(g)
     for g in out:
-        if g['st'] is not strokes(g['node']) and len(g['st']) != len(strokes(g['node'])):
-            g['merged'] = True
+        g['merged'] = len(g['st']) != len(strokes(g['node']))  # 兄弟の画を足したもの
         g['bb'] = bbox_of(g['st'])
     return out
 

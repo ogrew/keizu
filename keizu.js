@@ -63,6 +63,9 @@ function layoutIds(tree,W,H,frame){ const M=new Int16Array(W*H);
 // ---------- 時空を帯・列で割る（IDS を使わない） ----------
 // bands：時間（縦）を nb 本の帯に。columns：空間（横）を nc 本の列に。grid：帯の中をさらに列に（Irregular なら帯ごとに列の位置も変わる＝レンガ積み）
 // Irregular：境目の位置を乱数でずらす（均等割りだと真ん中に境目が来るため）。値はブロックの番号 0..
+// Blend：領域の地図をマスごとに ±blend だけずらして読む（境目がぼける）。計算に使う地図（RM）だけで、Show の線と Revive=band の境目は元の地図
+function blendMap(M,W,H,blend,r){ if(!(blend>0))return M; const RM=new Int16Array(W*H), cl=(v,n)=>Math.min(n-1,Math.max(0,v)), d=()=>Math.round((r()*2-1)*blend);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){ const xx=cl(x+d(),W), yy=cl(y+d(),H); RM[y*W+x]=M[yy*W+xx]; } return RM; }
 function layoutGrid(mode,W,H,nb,nc,irregular,r){ const M=new Int16Array(W*H); const ws=n=>Array.from({length:n},()=>irregular?0.35+r()*1.3:1);
   if(mode==='columns')nb=1; if(mode==='bands')nc=1;
   const hs=splitInt(H,ws(nb)); let y0=0, id=0, colsShared=splitInt(W,ws(nc)), blocks=[];
@@ -112,7 +115,7 @@ function cfg(){ return {nbands:+$('nbands').value,ncols:+$('ncols').value,irregu
   W:+$('w').value,aspect:+$('aspect').value,init:$('init').value,density:+$('density').value,seed:+$('seed').value|0}; }
 function charsIn(){ return [...($('kanji').value||'')].filter(c=>DATA.c[c]); }
 function compute(){ const c=cfg(); let chars=charsIn(); if(!chars.length)chars=['釧','路'];
-  const md=Math.max(...chars.map(x=>maxDepth(DATA.c[x].t))); $('depth').max=md; const depth=Math.min(c.depth,md);
+  const md=Math.max(...chars.map(x=>maxDepth(DATA.c[x].t))); $('depth').max=md; const depth=Math.min(c.depth,md); $('depth').value=depth; $('depthv').textContent=depth;
   const W=c.W, H=Math.round(W*c.aspect), P=buildParts(chars,depth,c.blank,c.join), K=P.K;
   const s={c,chars,depth,W,H,P,K};
   // ルール：split=none なら全体で 1 つ。ids なら部品（領域）ごとに 1 つ。種類は ROVR（左の列で部品ごとに変えたもの）か Rule、番号は ROVR か、部品名（＋Rule #）から
@@ -122,12 +125,11 @@ function compute(){ const c=cfg(); let chars=charsIn(); if(!chars.length)chars=[
     const pickType=()=>{ const u=rg(); return u<0.5?'sum':u<0.7?'bond':u<0.85?'cyclic':'table'; };
     s.RS=L.blocks.map((bk,i)=>makeRule(c.types==='mixed'?pickType():c.prule,'',P,'blk'+i+'|'+chars.join('')+'|'+c.pcode+'|'+c.seed));
     s.regionName=a=>{ const bk=L.blocks[a]; return c.split==='bands'?'帯'+(bk.band+1):c.split==='columns'?'列'+(bk.col+1):(bk.band+1)+'-'+(bk.col+1); };
-    s.R=s.RS[0]; s.RM=s.M;
-    if(c.blend>0){ const rb=rng(autoCode(chars.join(''),'b')+c.seed), RM=new Int16Array(W*H); for(let y=0;y<H;y++)for(let x=0;x<W;x++){ const xx=Math.min(W-1,Math.max(0,x+Math.round((rb()*2-1)*c.blend))), yy=Math.min(H-1,Math.max(0,y+Math.round((rb()*2-1)*c.blend))); RM[y*W+x]=s.M[yy*W+xx]; } s.RM=RM; } }
+    s.R=s.RS[0]; }
   else { s.RS=new Array(K).fill(null); s.regionName=a=>P.states[a-P.off].name; P.states.forEach((st,i)=>{ const o=ROVR[st.key]||{}; s.RS[i+P.off]=makeRule(o.type||c.prule,o.code||'',P,st.key+'|'+c.pcode); });
     s.RS[0]=s.RS[0]||s.RS[P.off]; s.R=s.RS[P.off];
-    s.M=layoutIds(P.layout,W,H,c.frame);
-    if(c.blend>0){ const rb=rng(autoCode(chars.join(''),'b')+c.seed), RM=new Int16Array(W*H); for(let y=0;y<H;y++)for(let x=0;x<W;x++){ const xx=Math.min(W-1,Math.max(0,x+Math.round((rb()*2-1)*c.blend))), yy=Math.min(H-1,Math.max(0,y+Math.round((rb()*2-1)*c.blend))); RM[y*W+x]=s.M[yy*W+xx]; } s.RM=RM; } else s.RM=s.M; }
+    s.M=layoutIds(P.layout,W,H,c.frame); }
+  if(s.M)s.RM=blendMap(s.M,W,H,c.blend,rng(autoCode(chars.join(''),'b')+c.seed));
   // C3：最初の字の字形のラスタ
   if(c.inject){ const CH=DATA.c[chars[0]], cv=document.createElement('canvas'); cv.width=W; cv.height=H; const x=cv.getContext('2d'); x.strokeStyle='#000'; x.lineCap='round'; x.lineJoin='round';
     let sx,sy,ox=0,oy=0; if(c.garea==='keep'){ const sz=Math.min(W,H)*0.9; sx=sy=sz/1090; ox=(W-sz)/2; oy=(H-sz)/2; } else { sx=W/1090; sy=H/1090; }
@@ -135,16 +137,17 @@ function compute(){ const c=cfg(); let chars=charsIn(); if(!chars.length)chars=[
     const d=x.getImageData(0,0,W,H).data; s.G=new Uint8Array(W*H); for(let i=0;i<W*H;i++)s.G[i]=d[i*4+3]>127?1:0; }
   // 最初のテープ
   const A=new Uint8Array(W*H), r=rng(autoCode(chars.join(''),'i')+c.seed*7919+1);
+  const other=()=>K>1?1+Math.floor(r()*(K-1)):0; // 0 以外の状態を 1 つ（部品が 1 種類しかない字＝林・多 など で Blank なしなら 0 しかない）
   if(c.init==='single')A[W>>1]=K-1;
   else if(!c.blank&&c.init==='random'){ for(let x=0;x<W;x++)A[x]=Math.floor(r()*K); } // 空の無いテープ：どの部品も同じ確率
-  else { const p=c.init==='sparse'?c.density*0.08:c.density; for(let x=0;x<W;x++)if(r()<p)A[x]=1+Math.floor(r()*(K-1)); } // 0（空、または最初の部品）の地に、ほかをまく
+  else { const p=c.init==='sparse'?c.density*0.08:c.density; for(let x=0;x<W;x++)if(r()<p)A[x]=other(); } // 0（空、または最初の部品）の地に、ほかをまく
   // 1 行ずつ下へ。Revive：dead＝上の行が全部同じ状態（空で止まった・1 つの部品で埋まった）なら、まき直した行から続ける／band＝さらに時間の境目（帯の切り替わり）でもまき直す
-  const G=s.G, inj=c.inject, mixm=c.mixm, st=c.strength, RS=s.RS, RM=s.RM, R0=s.R, src=new Uint8Array(W);
-  const seedCell=()=>!c.blank?Math.floor(r()*K):(r()<Math.max(c.density,0.2)?1+Math.floor(r()*(K-1)):0); // まき直しの 1 マス（Blank ありなら空の地に部品をまく）
+  const G=s.G, inj=c.inject, mixm=c.mixm, st=c.strength, RS=s.RS, M=s.M, RM=s.RM, R0=s.R, src=new Uint8Array(W);
+  const seedCell=()=>!c.blank?Math.floor(r()*K):(r()<Math.max(c.density,0.2)?other():0); // まき直しの 1 マス（Blank ありなら空の地に部品をまく）
   s.revived=[];
   for(let y=1;y<H;y++){ const o=(y-1)*W, row=y*W; let uniform=true; for(let x=0;x<W;x++){ src[x]=A[o+x]; if(src[x]!==src[0])uniform=false; }
     if(c.revive!=='off'&&uniform){ for(let x=0;x<W;x++)src[x]=seedCell(); s.revived.push(y); }
-    else if(c.revive==='band'&&RM){ for(let x=0;x<W;x++)if(RM[row+x]!==RM[o+x])src[x]=seedCell(); }
+    else if(c.revive==='band'&&M){ for(let x=0;x<W;x++)if(M[row+x]!==M[o+x])src[x]=seedCell(); }
     for(let x=0;x<W;x++){ let v=nextPart(RS?RS[RM[row+x]]:R0,K,src[(x-1+W)%W],src[x],src[(x+1)%W]);
       if(inj){ const g=G[row+x], trig=mixm==='edge'?(g!==G[o+x]):g; if(trig&&(st>=1||r()<st))v=mixm==='or'?K-1:(v+1)%K; }
       A[row+x]=v; } }
@@ -184,7 +187,7 @@ function drawAll(){ const v=V(); layoutCanvas(); drawRows(g,CP,sprites(v),0,S.H,
 function drawMap(ctx,cp,v){ if(!v.mapov||!S.RS)return; const {W,H,M,P,RS}=S; ctx.save(); ctx.strokeStyle='#dc281e'; ctx.lineWidth=Math.max(1.5,cp*0.08); ctx.beginPath();
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){ const a=M[y*W+x]; if(x<W-1&&M[y*W+x+1]!==a){ ctx.moveTo((x+1)*cp,y*cp); ctx.lineTo((x+1)*cp,(y+1)*cp); } if(y<H-1&&M[(y+1)*W+x]!==a){ ctx.moveTo(x*cp,(y+1)*cp); ctx.lineTo((x+1)*cp,(y+1)*cp); } } ctx.stroke();
   const fs=Math.max(11*DPR,cp*0.62), seen=new Set(); ctx.font=fs+'px "Hiragino Mincho ProN","Yu Mincho",serif'; ctx.textBaseline='top';
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){ const a=M[y*W+x]; if(seen.has(a+':'+(x>0&&M[y*W+x-1]===a?1:0)+(y>0&&M[(y-1)*W+x]===a?1:0)))continue; if((x>0&&M[y*W+x-1]===a)||(y>0&&M[(y-1)*W+x]===a))continue; seen.add(a+':00');
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){ const a=M[y*W+x]; if(seen.has(a)||(x>0&&M[y*W+x-1]===a)||(y>0&&M[(y-1)*W+x]===a))continue; seen.add(a);
     const R=RS[a], t=S.regionName(a)+' '+R.type, px=x*cp+3*DPR, py=y*cp+3*DPR, tw=ctx.measureText(t).width; ctx.fillStyle='rgba(255,255,255,0.88)'; ctx.fillRect(px-2*DPR,py-2*DPR,tw+4*DPR,fs+4*DPR); ctx.fillStyle='#dc281e'; ctx.fillText(t,px,py); }
   ctx.restore(); }
 // PNG：画面とは別に、PNG cell の大きさで描き直して書き出す（大きすぎるときは縮める）。下に余白を足し、出典の案内を 1 行入れる（ouhen の動画と同じ）
@@ -223,10 +226,11 @@ function regionsUI(){ const el=$('regions'); el.innerHTML=''; if(!S.RS||S.c.spli
     const inp=document.createElement('input'); inp.type='text'; inp.value=o.code||''; inp.placeholder=R.code; inp.style.cssText='width:120px;font-family:Mono,ui-monospace,monospace'; inp.title='この部品の領域の Rule #（空欄なら部品名から）';
     const dice=document.createElement('button'); dice.textContent='⚄'; dice.title='この部品のルールを引き直す';
     const apply=()=>{ ROVR[st.key]={type:sel.value,code:inp.value.trim()}; compute(); grow(); };
-    sel.onchange=()=>{ inp.value=''; apply(); }; inp.onchange=apply; dice.onclick=()=>{ inp.value=String(Math.floor(Math.random()*4294967295)); if(sel.value==='sum')inp.value=''; ROVR[st.key]={type:sel.value,code:inp.value}; if(sel.value==='sum')ROVR[st.key].code=randomSumCode(); compute(); grow(); };
+    sel.onchange=()=>{ inp.value=''; apply(); }; inp.onchange=apply; dice.onclick=()=>{ ROVR[st.key]={type:sel.value,code:randomCode(sel.value)}; compute(); grow(); };
     row.append(sel,inp,dice); el.appendChild(row); });
   const b=document.createElement('button'); b.textContent='↺ 部品ごとのルールを戻す'; b.style.alignSelf='flex-start'; b.onclick=()=>{ for(const k in ROVR)delete ROVR[k]; compute(); grow(); }; el.appendChild(b); }
-function randomSumCode(){ const K=S.K, n=3*(K-1)+1, BK=BigInt(K); let b=0n; for(let i=0;i<n;i++)b=b*BK+BigInt(Math.floor(Math.random()*K)); return b.toString(); }
+function randomCode(type){ if(type!=='sum')return String(Math.floor(Math.random()*4294967295));
+  const K=S.K, n=3*(K-1)+1, BK=BigInt(K); let b=0n; for(let i=0;i<n;i++)b=b*BK+BigInt(Math.floor(Math.random()*K)); return b.toString(); }
 function info(){ const n=S.P.states.length; $('kinfo').innerHTML=S.chars.map(ch=>esc(ch)+'＝'+idsHTML(idsOf(collapse(DATA.c[ch].t,S.depth)))).join('　')+' → 部品 '+n+' 個'+(S.P.off?'＋空':'')+(n<3?' · 状態が少ない：字を足すと（例：釧 → 釧路）柄が豊かになる':''); }
 function status(){ if(!S)return; $('status').textContent=S.chars.join('')+' · '+S.W+'×'+S.H+' · '+(S.RS?'split '+S.c.split:S.c.prule)+(S.c.inject?' + C3':'')+' · seed '+S.c.seed+(growing?' · '+shown+'/'+S.H:''); }
 function readouts(){ $('injopts').style.display=$('inject').checked?'inline-flex':'none'; const sp=$('split').value; $('mapopts').style.display=sp==='none'?'none':'flex'; $('idsopts').style.display=sp==='ids'?'flex':'none'; $('gridopts').style.display=(sp==='none'||sp==='ids')?'none':'flex'; $('nbandsl').style.display=sp==='columns'?'none':''; $('ncolsl').style.display=sp==='bands'?'none':'';
@@ -238,7 +242,7 @@ $('speed').oninput=readouts;
 $('prule').onchange=()=>{ if($('split').value==='none')$('pcode').value=''; compute(); grow(); }; // ルールの種類が変わると番号の意味も変わるので、字から決め直す
 $('kanji').onchange=()=>{ if(!charsIn().length){ $('kinfo').textContent='この字はデータにないか、ほどけない'; return; } $('depth').value=1; compute(); grow(); };
 $('randk').onclick=()=>{ const o=DATA.order; $('kanji').value=o[Math.floor(Math.random()*o.length)]+o[Math.floor(Math.random()*o.length)]; $('depth').value=1; compute(); grow(); };
-$('pcoderand').onclick=()=>{ $('pcode').value=($('split').value==='none'&&$('prule').value==='sum')?randomSumCode():String(Math.floor(Math.random()*4294967295)); compute(); grow(); };
+$('pcoderand').onclick=()=>{ $('pcode').value=randomCode($('split').value==='none'?$('prule').value:'seed'); compute(); grow(); };
 $('resetbtn').onclick=()=>{ $('seed').value=Math.floor(Math.random()*999999); compute(); grow(); };
 $('growbtn').onclick=()=>{ if(growing)drawAll(); else grow(); };
 $('pngbtn').onclick=()=>{ if(S)exportPNG(); };
