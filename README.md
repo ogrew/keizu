@@ -12,7 +12,7 @@ every cell takes its three parents in the row above (left, itself, right) and be
 
 ## 仕組み
 
-- **状態**：入力の字（複数可）を最上段でほどき、部品を名前でまとめて状態にする。釧路 → 金・川・足・各 の 4 状態。Blank を入れると「空」が加わる
+- **状態**：入力の字（複数可）をいちばん深い段までほどき、部品を名前でまとめて状態にする。釧路 → 金・川・足・夂・口 の 5 状態。Blank を入れると「空」が加わる
 - **1 行ずつ下へ**：次の行のマスは、上の行の左・自分・右の部品から決める
 - **字になる**：⿰ の字は横に、⿱ の字は上の行 → 下の行に、部品が順に並ぶと、その字として描く（金の右に川で 釧、田の下に心で 思）
 - **字が字を生む（Emerge）**：辞書の字の組み立て（IDC＋部品の名前）を逆に引く表を持ち、並んだ部品が辞書の字の組み立てどおりになると、その字が新しい状態になる。入力に無い字も現れる（時計 → 昌・晶・早・詩…）。生まれた字はさらに大きな字の部品になり（木木 → 林、木 の下に 林 → 森）、寿命（Life）が来ると 1 段ほどけて部品に戻る
@@ -31,16 +31,16 @@ every cell takes its three parents in the row above (left, itself, right) and be
 ## 使い方
 
 - **▶ Grow / ❚❚ Stop**（Space）：伸ばす／止める（止めたところから続ける）・**↺ Restart**：上の行から伸ばし直す・**⚄ Reset**：最初のテープを引き直す・**↓ PNG**：いま画面にある H 行を書き出す
-- **KANJI**：Kanji（複数字を入れられる）、⚄ Kanji（2 字をランダムに）、Depth（何段目までほどくか）
-- **RULE**：Rule、Rule #、⚄ Rule、Blank（「空」の状態を入れる）
+- **KANJI**：Kanji（複数字を入れられる）、⚄ Kanji（ランダムに選ぶ。熟語：よく使う 2 字の熟語から／2 字：字の一覧から 1 字ずつ別々に）
+- **RULE**：Rule（Split=none と、Types=same の grid / bands / columns で使う種類）、Rule #、⚄ Rule、Blank（「空」の状態を入れる）。Split=ids では Rule は出さず、Rule # と ⚄ Rule は手で変えていない部品のルールをまとめて引き直す
 - **EMERGE**：Emerge（off：入力の字を重ねて描くだけ／input：入力の字の木の中の組み立てだけ／all：辞書のすべての字）、Life（字が生きている行数）
   - 横に 2〜3 個並ぶ（⿰ ⿲）か、上の行の単位が下の行の単位の幅に収まる（⿱・囲み。上が外側）と字になる。名前の無い節は組み立て（⿰日日）を名前にする
   - 生きている字は、字になったときの部品をそのマスに押さえる（まわりの計算はそれを読む）。ほどけた行では、そのマスは字にならない
 - **MAP**：Split（時空の割り方）
-  - ids：入力の字の IDS で割る。⿱ は時間の帯、⿰ は空間の列、囲みは内側の四角。部品（領域）ごとにルールの種類と Rule # を変えられる。Join（複数字を上から＝時間／左から＝空間に並べる）、Frame（囲みの厚み）
+  - ids：入力の字の IDS で割る。⿱ は時間の帯、⿰ は空間の列、囲みは内側の四角。部品（領域）ごとのルールは、種類も番号もランダムに決まる（部品名と Rule # から。4 種が同じ確率）。Map の欄で部品ごとに手で変えられ、変えた部品は「手動」になって Rule # や ⚄ Rule では変わらない（↺ で全部ランダムに戻す）。Join（複数字を上から＝時間／左から＝空間に並べる）、Frame（囲みの厚み）
   - grid / bands / columns：IDS を使わず、時間の帯と空間の列で割る。Bands、Columns、Irregular（境目をずらす。grid では帯ごとに列の位置も変わる）、Types（same／mixed）
   - none：ルール 1 つ
-  - Blend（境目のぼかし）、Revive（行が全部同じ状態で止まったらまき直す。band なら帯の切り替わりでも）、Show（境目と領域の名前を重ねる。PNG には入らない）
+  - Blend（境目のぼかし）、Revive（行が全部同じ状態で止まったらまき直す。band なら帯の切り替わりでも）、Show（境目と領域の名前を重ねる。初期は OFF。PNG には入らない）
 - **TAPE**：Width、Aspect、Init（random / sparse / single）、Density、Seed、PNG cell（書き出すときの 1 マスの px）、Scroll（切ると H 行で止まる）、Speed
   - 時空の地図（Split）と C3 の字形は H 行ごとに繰り返す
 - **GLYPH**：Stroke、Pad、Spell（字になったところを kanji / ink / off）、Fade（字になっていない部品の薄さ）、Tone、Ink、Paper
@@ -54,9 +54,11 @@ every cell takes its three parents in the row above (left, itself, right) and be
 |---|---|
 | `index.html` / `keizu.js` | 本体（Canvas 2D） |
 | `chars.json` | 字ごとの IDC の木と画（`src/build_chars.py` で生成） |
+| `jukugo.json` | ⚄ Kanji の熟語モードで引く 2 字の熟語（`src/build_jukugo.py` で生成） |
 | `favicon.svg` | アイコン |
 | `mono.woff2`, `mono-bold.woff2` | JetBrains Mono (OFL 1.1) |
 | `src/build_chars.py` | `chars.json` の生成スクリプト |
+| `src/build_jukugo.py` | `jukugo.json` の生成スクリプト |
 | `credits.html`, `credits.txt`, `THIRD_PARTY_NOTICES.md`, `licenses/` | 出典・ライセンスの案内と原文 |
 
 ビルド工程はない。静的ファイルをそのまま置けば動く。
@@ -65,13 +67,14 @@ every cell takes its three parents in the row above (left, itself, right) and be
 
 - 字形・部品の木：[KanjiVG](https://kanjivg.tagaini.net/) © Ulrich Apel — [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
 - 字の選択（常用・人名用）と並び順：[KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) © EDRDG — [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)（[kanji-data](https://github.com/davidluzgouveia/kanji-data) 経由）
+- 熟語の一覧：[JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) © EDRDG — [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)（[jmdict-simplified](https://github.com/scriptin/jmdict-simplified) 経由）
 - フォント：[JetBrains Mono](https://www.jetbrains.com/lp/mono/) — SIL OFL 1.1
 
 ## ライセンス
 
 自作コードは MIT License。外部のフォント・データには、それぞれの配布条件が適用されます。
 
-[出典・第三者ライセンス](THIRD_PARTY_NOTICES.md)に、対象ファイル、著作権表示、加工内容、元データを記載しています。原文は `licenses/` に同梱しています。`chars.json` は KanjiVG（と KANJIDIC2）の派生物です。
+[出典・第三者ライセンス](THIRD_PARTY_NOTICES.md)に、対象ファイル、著作権表示、加工内容、元データを記載しています。原文は `licenses/` に同梱しています。`chars.json` は KanjiVG（と KANJIDIC2）の派生物、`jukugo.json` は JMdict の派生物です。
 
 ↓ PNG で書き出した画像には、下部中央に `credits: ogrew.github.io/keizu/credits.html` の 1 行を小さく自動表示します。
 

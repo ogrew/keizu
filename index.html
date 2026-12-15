@@ -59,13 +59,13 @@ footer a{color:var(--mute)}
  <aside id="settings">
   <div class="row"><span class="cat">Kanji</span>
    <label title="複数字を入れると、部品をまとめて状態にする（釧路 → 金・川・足・各）">Kanji <input id="kanji" type="text" value="釧路" maxlength="8"></label>
-   <button id="randk" title="ほどける字から 2 字をランダムに選ぶ">⚄ Kanji</button>
-   <label title="何段目までほどくか。1 は最上段で 2 つ（3 つ）に分ける">Depth <input id="depth" type="range" min="1" max="4" step="1" value="1"><b id="depthv">1</b></label>
+   <button id="randk" title="字をランダムに選ぶ（引き方は右の欄で選ぶ）">⚄ Kanji</button>
+   <select id="kmode" title="⚄ Kanji の引き方。熟語：よく使う 2 字の熟語（JMdict）から 1 つ／2 字：字の一覧から 1 字ずつ別々に 2 字"><option value="jukugo" selected>熟語</option><option value="pair">2 字</option></select>
    <span id="kinfo" class="hint"></span>
   </div>
   <div class="row"><span class="cat">Rule</span>
-   <label title="Split=ids では、部品ごとのルールの既定の種類（下の Map で部品ごとに変えられる）">Rule <select id="prule"><option value="sum" selected>sum（ID の合計で引く表）</option><option value="table">table（3 マスの並びごとの表）</option><option value="cyclic">cyclic（隣が次の部品なら進む）</option><option value="bond">bond（字になる相手に寄る）</option></select></label>
-   <label title="Split=none：ルールの番号（sum では表そのもの、table / bond では表を作る種）。Split=ids：部品ごとの番号をまとめてずらす種。空欄なら字・部品から決める">Rule # <input id="pcode" type="text" value="" placeholder="auto" style="width:120px;font-family:Mono,ui-monospace,monospace"></label>
+   <label id="prulel" title="ルールの種類。Split=none と、Types=same の grid / bands / columns で使う（Split=ids では部品ごとに Map の欄で決めるので出さない）">Rule <select id="prule"><option value="sum" selected>sum（ID の合計で引く表）</option><option value="table">table（3 マスの並びごとの表）</option><option value="cyclic">cyclic（隣が次の部品なら進む）</option><option value="bond">bond（字になる相手に寄る）</option></select></label>
+   <label title="Split=none：ルールの番号（sum では表そのもの、table / bond では表を作る種）。Split=ids：手で変えていない部品のルール（種類と番号）をまとめて引き直す種。空欄なら字・部品から決める">Rule # <input id="pcode" type="text" value="" placeholder="auto" style="width:120px;font-family:Mono,ui-monospace,monospace"></label>
    <button id="pcoderand" title="ルールを引き直す">⚄ Rule</button>
    <label title="部品に加えて「空」の状態を入れる（何も描かないマス＝余白ができる）"><input id="blank" type="checkbox"> Blank</label>
    <span id="ptable" class="hint"></span>
@@ -85,11 +85,11 @@ footer a{color:var(--mute)}
      <label title="ブロックごとのルールの種類。same：すべて Rule の種類（番号だけ変わる）／mixed：sum・bond・cyclic・table を混ぜる">Types <select id="types"><option value="same" selected>same</option><option value="mixed">mixed</option></select></label></span>
     <label title="境目のぼかし（マス）。0 ならきっぱり切り替える">Blend <input id="blend" type="range" min="0" max="8" step="1" value="0"><b id="blendv">0</b></label>
     <label title="dead：行が全部同じ状態で止まったら（空だけ・1 つの部品だけ）、まき直して続ける。band：時間の境目（帯の切り替わり）でも毎回まき直し、帯ごとに新しく始める">Revive <select id="revive"><option value="dead" selected>dead</option><option value="band">band</option><option value="off">off</option></select></label>
-    <label title="領域の境目と、部品・ルールの名前を重ねる"><input id="mapov" type="checkbox" checked> Show</label>
+    <label title="領域の境目と、部品・ルールの名前を重ねる"><input id="mapov" type="checkbox"> Show</label>
     <div id="regions" style="display:flex;flex-direction:column;gap:6px;width:100%"></div></span>
   </div>
   <div class="row"><span class="cat">Tape</span>
-   <label title="1 行のマスの数">Width <input id="w" type="range" min="6" max="200" step="1" value="24"><b id="wv">24</b></label>
+   <label title="1 行のマスの数">Width <input id="w" type="range" min="20" max="120" step="1" value="40"><b id="wv">40</b></label>
    <label>Aspect <select id="aspect"><option value="1.5" selected>2:3</option><option value="1.333">3:4</option><option value="1">1:1</option><option value="1.777">9:16</option><option value="0.75">4:3</option><option value="3">1:3</option></select></label>
    <label>Init <select id="init"><option value="random" selected>random</option><option value="sparse">sparse</option><option value="single">single</option></select></label>
    <label title="random（Blank あり）・sparse で、最初の行に部品をまく割合">Density <input id="density" type="range" min="0.01" max="0.9" step="0.01" value="0.5"><b id="densityv">0.50</b></label>
