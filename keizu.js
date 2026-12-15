@@ -246,7 +246,10 @@ $('prule').onchange=()=>{ if($('split').value==='none')$('pcode').value=''; comp
 // 字が変わったら Depth はその字（複数字ならいちばん深い字）の最大の段に合わせる（あとから手で浅くできる）
 function depthToMax(){ let chars=charsIn(); if(!chars.length)chars=['釧','路']; const md=Math.max(1,...chars.map(x=>maxDepth(DATA.c[x].t))); $('depth').max=md; $('depth').value=md; readouts(); }
 $('kanji').onchange=()=>{ if(!charsIn().length){ $('kinfo').textContent='この字はデータにないか、ほどけない'; return; } depthToMax(); compute(); grow(); };
-$('randk').onclick=()=>{ const o=DATA.order; $('kanji').value=o[Math.floor(Math.random()*o.length)]+o[Math.floor(Math.random()*o.length)]; depthToMax(); compute(); grow(); };
+// ⚄ Kanji：熟語＝JMdict のよく使う 2 字の熟語から 1 つ／2 字＝字の一覧から 1 字ずつ別々に 2 字
+let JUKUGO=[];
+$('randk').onclick=()=>{ const o=DATA.order, pick=a=>a[Math.floor(Math.random()*a.length)];
+  $('kanji').value=($('kmode').value==='jukugo'&&JUKUGO.length)?pick(JUKUGO):pick(o)+pick(o); depthToMax(); compute(); grow(); };
 $('pcoderand').onclick=()=>{ $('pcode').value=($('split').value==='none'&&$('prule').value==='sum')?randomSumCode():String(Math.floor(Math.random()*4294967295)); compute(); grow(); };
 $('resetbtn').onclick=()=>{ $('seed').value=Math.floor(Math.random()*999999); compute(); grow(); };
 $('growbtn').onclick=()=>{ if(growing)drawAll(); else grow(); };
@@ -255,4 +258,5 @@ document.addEventListener('keydown',e=>{ if(['INPUT','SELECT'].includes(e.target
 let settingsOpen=true; $('settoggle').onclick=()=>{ settingsOpen=!settingsOpen; $('settings').style.display=settingsOpen?'':'none'; $('settoggle').classList.toggle('on',!settingsOpen); if(S){ if(growing)grow(); else drawAll(); } };
 window.addEventListener('resize',()=>{ if(!S)return; if(growing)grow(); else drawAll(); }); // 領域の大きさが変わったら描き直す（伸ばしている途中なら伸ばし直す）
 readouts();
+fetch('jukugo.json').then(r=>r.json()).then(d=>{ JUKUGO=d.w.split(' '); }).catch(()=>{}); // 読めなければ 熟語 でも 2 字 と同じ引き方になる
 fetch('chars.json').then(r=>r.json()).then(d=>{ DATA=d; if(innerWidth<=820)$('settoggle').click(); depthToMax(); compute(); grow(); requestAnimationFrame(loop); }); // スマホでは Settings を畳んで始める（ouhen と同じ）

@@ -26,6 +26,18 @@
 
 This project uses data derived from KANJIDIC2, copyright James William Breen and EDRDG, under CC BY-SA 4.0. The data has been filtered and converted to JSON through kanji-data.
 
+## 熟語の一覧：JMdict / jmdict-simplified
+
+- Copyright: James William BREEN and the Electronic Dictionary Research and Development Group (EDRDG).
+- 出典：[JMdict/EDICT Project](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project)
+- ライセンス：[CC BY-SA 4.0 International](licenses/CC-BY-SA-4.0.txt)。[EDRDG の利用条件](licenses/EDRDG-LICENCE.txt)も参照してください。
+- JSON 変換元：[scriptin の jmdict-simplified](https://github.com/scriptin/jmdict-simplified)（JMdict から作ったファイルは JMdict と同じ条件で配布されている）。
+- 対象：`jukugo.json`（⚄ Kanji の「熟語」モードで引く 2 字の熟語）。
+- 加工：`jmdict-eng-common` から、common の漢字表記のうちちょうど 2 字で、2 字とも `chars.json` の `c` にあるものだけを選んだ。まれ・検索用・不規則・古い表記と当て字（rK / sK / iK / oK / ateji）の表記、卑語・差別語・配慮が要る語（X / vulg / derog / sens）の語は除いた。表記だけを残し、読み・意味は含めていない。
+- 加工方法：[`src/build_jukugo.py`](src/build_jukugo.py)。
+
+This project uses data derived from JMdict, copyright James William Breen and EDRDG, under CC BY-SA 4.0. The data has been filtered and converted to JSON through jmdict-simplified.
+
 IDS（CJKVI-IDS / CHISE）のデータは使っていません。IDC の木は KanjiVG の部品の木から作っています。
 
 ## フォント：JetBrains Mono
@@ -38,11 +50,12 @@ IDS（CJKVI-IDS / CHISE）のデータは使っていません。IDC の木は K
 
 ## 照合した入力と確認日
 
-確認日：2026-12-15。この日付はライセンス文書の整備・照合日です。
+確認日：2026-12-15。この日付はライセンス文書の整備・照合日です（`jukugo.json` の行も同日）。
 
 | 入力 | 照合した版 | 確認結果 |
 |---|---|---|
 | `kvg_all.json`（rigo） | [`d5b7dad29c1b78bcd3871dc321c9a7c29648aaac`](https://github.com/ogrew/rigo/blob/d5b7dad29c1b78bcd3871dc321c9a7c29648aaac/kvg_all.json)（SHA-256 `a33bff605742ca645ded8a395df954746f7a64b08f0752a5b75503026bd5b172`、naiji の同名ファイルと同一） | `python3 src/build_chars.py kvg_all.json chars.json` の出力が、公開中の `chars.json`（SHA-256 `b72666947a05383197bc96e38125a23392c94903205613c140acb7af75751e12`）とバイト単位で一致 |
+| `jmdict-eng-common-3.6.2+20261208010459.json.zip`（[jmdict-simplified のリリース](https://github.com/scriptin/jmdict-simplified/releases/tag/3.6.2%2B20261208010459)、JMdict 2026-12-07 版。zip の SHA-256 `6f8cf9c5a04edc5f9f15d2a9f858cdd7fd2d7634c40820549dce8565ce579569`、中の `jmdict-eng-common-3.6.2.json` の SHA-256 `b7a4aa4ece3e41b4dea0b62d30b5e7f3e3bb978844ac43d7b853c16e7ac19f6f`） | `python3 src/build_jukugo.py jmdict-eng-common-3.6.2.json chars.json jukugo.json` の出力（6782 語）が、公開中の `jukugo.json`（SHA-256 `7be4a32eeb76047b6c85d20f18b2d79055a96f2d7a74387fa96f4ca541daa6d6`）とバイト単位で一致 |
 
 ライセンス原文は、CC BY-SA 3.0 と OFL を ouhen の `licenses/` から、CC BY-SA 4.0・EDRDG・KANJIDIC・kanji-data の 4 つを rigo の `licenses/` からコピーし、[licenses/sources.json](licenses/sources.json) に記録された SHA-256 と一致することを確認しました。取得元 URL と取得日（2026-11-26）も同ファイルにあります。フォントファイルも ouhen の同名ファイルと SHA-256 が一致します。
 

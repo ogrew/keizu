@@ -29,7 +29,7 @@ every cell takes its three parents in the row above (left, itself, right) and be
 ## 使い方
 
 - **▶ Grow**（Space）：上の行から伸ばし直す・**⚄ Reset**：最初のテープを引き直す・**↓ PNG**：書き出す
-- **KANJI**：Kanji（複数字を入れられる）、⚄ Kanji（2 字をランダムに）、Depth（何段目までほどくか。字を変えると、その字の最大の段に合わせる）
+- **KANJI**：Kanji（複数字を入れられる）、⚄ Kanji（ランダムに選ぶ。熟語：よく使う 2 字の熟語から／2 字：字の一覧から 1 字ずつ別々に）、Depth（何段目までほどくか。字を変えると、その字の最大の段に合わせる）
 - **RULE**：Rule（Split=none と、Types=same の grid / bands / columns で使う種類）、Rule #、⚄ Rule、Blank（「空」の状態を入れる）。Split=ids では Rule は出さず、Rule # と ⚄ Rule は手で変えていない部品のルールをまとめて引き直す
 - **MAP**：Split（時空の割り方）
   - ids：入力の字の IDS で割る。⿱ は時間の帯、⿰ は空間の列、囲みは内側の四角。部品（領域）ごとのルールは、種類も番号もランダムに決まる（部品名と Rule # から。4 種が同じ確率）。Map の欄で部品ごとに手で変えられ、変えた部品は「手動」になって Rule # や ⚄ Rule では変わらない（↺ で全部ランダムに戻す）。Join（複数字を上から＝時間／左から＝空間に並べる）、Frame（囲みの厚み）
@@ -48,9 +48,11 @@ every cell takes its three parents in the row above (left, itself, right) and be
 |---|---|
 | `index.html` / `keizu.js` | 本体（Canvas 2D） |
 | `chars.json` | 字ごとの IDC の木と画（`src/build_chars.py` で生成） |
+| `jukugo.json` | ⚄ Kanji の熟語モードで引く 2 字の熟語（`src/build_jukugo.py` で生成） |
 | `favicon.svg` | アイコン |
 | `mono.woff2`, `mono-bold.woff2` | JetBrains Mono (OFL 1.1) |
 | `src/build_chars.py` | `chars.json` の生成スクリプト |
+| `src/build_jukugo.py` | `jukugo.json` の生成スクリプト |
 | `credits.html`, `credits.txt`, `THIRD_PARTY_NOTICES.md`, `licenses/` | 出典・ライセンスの案内と原文 |
 
 ビルド工程はない。静的ファイルをそのまま置けば動く。
@@ -59,13 +61,14 @@ every cell takes its three parents in the row above (left, itself, right) and be
 
 - 字形・部品の木：[KanjiVG](https://kanjivg.tagaini.net/) © Ulrich Apel — [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
 - 字の選択（常用・人名用）と並び順：[KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) © EDRDG — [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)（[kanji-data](https://github.com/davidluzgouveia/kanji-data) 経由）
+- 熟語の一覧：[JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) © EDRDG — [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)（[jmdict-simplified](https://github.com/scriptin/jmdict-simplified) 経由）
 - フォント：[JetBrains Mono](https://www.jetbrains.com/lp/mono/) — SIL OFL 1.1
 
 ## ライセンス
 
 自作コードは MIT License。外部のフォント・データには、それぞれの配布条件が適用されます。
 
-[出典・第三者ライセンス](THIRD_PARTY_NOTICES.md)に、対象ファイル、著作権表示、加工内容、元データを記載しています。原文は `licenses/` に同梱しています。`chars.json` は KanjiVG（と KANJIDIC2）の派生物です。
+[出典・第三者ライセンス](THIRD_PARTY_NOTICES.md)に、対象ファイル、著作権表示、加工内容、元データを記載しています。原文は `licenses/` に同梱しています。`chars.json` は KanjiVG（と KANJIDIC2）の派生物、`jukugo.json` は JMdict の派生物です。
 
 ↓ PNG で書き出した画像には、下部中央に `credits: ogrew.github.io/keizu/credits.html` の 1 行を小さく自動表示します。
 
