@@ -30,9 +30,9 @@ every cell takes its three parents in the row above (left, itself, right) and be
 
 - **▶ Grow**（Space）：上の行から伸ばし直す・**⚄ Reset**：最初のテープを引き直す・**↓ PNG**：書き出す
 - **KANJI**：Kanji（複数字を入れられる）、⚄ Kanji（2 字をランダムに）、Depth（何段目までほどくか）
-- **RULE**：Rule、Rule #、⚄ Rule、Blank（「空」の状態を入れる）
+- **RULE**：Rule（Split=none と、Types=same の grid / bands / columns で使う種類）、Rule #、⚄ Rule、Blank（「空」の状態を入れる）。Split=ids では Rule は出さず、Rule # と ⚄ Rule は手で変えていない部品のルールをまとめて引き直す
 - **MAP**：Split（時空の割り方）
-  - ids：入力の字の IDS で割る。⿱ は時間の帯、⿰ は空間の列、囲みは内側の四角。部品（領域）ごとにルールの種類と Rule # を変えられる。Join（複数字を上から＝時間／左から＝空間に並べる）、Frame（囲みの厚み）
+  - ids：入力の字の IDS で割る。⿱ は時間の帯、⿰ は空間の列、囲みは内側の四角。部品（領域）ごとのルールは、種類も番号もランダムに決まる（部品名と Rule # から。4 種が同じ確率）。Map の欄で部品ごとに手で変えられ、変えた部品は「手動」になって Rule # や ⚄ Rule では変わらない（↺ で全部ランダムに戻す）。Join（複数字を上から＝時間／左から＝空間に並べる）、Frame（囲みの厚み）
   - grid / bands / columns：IDS を使わず、時間の帯と空間の列で割る。Bands、Columns、Irregular（境目をずらす。grid では帯ごとに列の位置も変わる）、Types（same／mixed）
   - none：ルール 1 つ
   - Blend（境目のぼかし）、Revive（行が全部同じ状態で止まったらまき直す。band なら帯の切り替わりでも）、Show（境目と領域の名前を重ねる。PNG には入らない）
