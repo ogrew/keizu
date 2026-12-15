@@ -35,7 +35,7 @@ every cell takes its three parents in the row above (left, itself, right) and be
   - ids：入力の字の IDS で割る。⿱ は時間の帯、⿰ は空間の列、囲みは内側の四角。部品（領域）ごとにルールの種類と Rule # を変えられる。Join（複数字を上から＝時間／左から＝空間に並べる）、Frame（囲みの厚み）
   - grid / bands / columns：IDS を使わず、時間の帯と空間の列で割る。Bands、Columns、Irregular（境目をずらす。grid では帯ごとに列の位置も変わる）、Types（same／mixed）
   - none：ルール 1 つ
-  - Blend（境目のぼかし）、Revive（行が全部同じ状態で止まったらまき直す。band なら帯の切り替わりでも）、Show（境目と領域の名前を重ねる。PNG には入らない）
+  - Blend（境目のぼかし）、Revive（行が全部同じ状態で止まったらまき直す。band なら帯の切り替わりでも）、Show（境目と領域の名前を重ねる。初期は OFF。PNG には入らない）
 - **TAPE**：Width、Aspect、Init（random / sparse / single）、Density、Seed、PNG cell（書き出すときの 1 マスの px）、Speed
 - **GLYPH**：Stroke、Pad、Spell（字になったところを kanji / ink / off）、Fade（字になっていない部品の薄さ）、Tone、Ink、Paper
 - **INJECT**：C3（最初の字の字形をラスタ化し、字形の上で部品を 1 つ先へずらす）、Mix、Strength、Weight、Area
