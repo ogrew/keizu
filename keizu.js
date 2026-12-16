@@ -35,7 +35,9 @@ function eachLeaf(t,f){ if(isLeaf(t))f(t); else t.k.forEach(k=>eachLeaf(k,f)); }
 // layout：帯の順と境目の形を決める木（Split=ids）。入力が複数字なら、字を join（⿱）で並べる。葉の _s はその部品の状態
 // 地：状態 0 は、λ の表で「静かな状態」になり、画面のいちばん多く（6 割前後）を占める。Blank なら 0 は「空」、なければ
 //   インク（画の長さの合計）がいちばん少ない部品を 0 にする（入力の最初の部品が重い字だと、地が重くなるため）。ほかの部品は入力順のまま
-const inkOf=strokes=>strokes.reduce((a,f)=>{ for(let k=2;k<f.length;k+=2)a+=Math.hypot(f[k]-f[k-2],f[k+1]-f[k-1]); return a; },0);
+//   インクは、マスに描くときと同じく部品の大きさ（外枠の長い辺）で割って比べる（字の中で小さく書かれた部品が軽く見えないように）
+const inkOf=strokes=>{ let len=0,x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(const f of strokes)for(let k=0;k<f.length;k+=2){ x0=Math.min(x0,f[k]); x1=Math.max(x1,f[k]); y0=Math.min(y0,f[k+1]); y1=Math.max(y1,f[k+1]); if(k)len+=Math.hypot(f[k]-f[k-2],f[k+1]-f[k-1]); }
+  return len/Math.max(1,x1-x0,y1-y0); };
 function buildParts(chars,depth,blank,join){ const states=[], seen=new Set(), words=[], trees=[], off=blank?1:0;
   for(const ch of chars){ const CH=DATA.c[ch], tree=collapse(CH.t,Math.min(depth,maxDepth(CH.t))); trees.push({ch,CH,tree});
     for(const l of leavesOf(tree)){ const nm=partName(l,ch); if(!seen.has(nm)){ seen.add(nm); states.push({name:l.e||'？',key:nm,strokes:allIdx(l).map(i=>CH.s[i])}); } } }
