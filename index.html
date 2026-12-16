@@ -73,7 +73,7 @@ footer a{color:var(--mute)}
   <div class="row"><span class="cat">Emerge</span>
    <label title="並んだ部品が辞書の字の組み立てどおりになったら、その字が生まれる（さらに大きな字の部品にもなる）。OFF なら、入力の字の形に揃ったところを重ねて描くだけ"><input id="emerge" type="checkbox" checked> Emerge</label>
    <label id="lifel" title="字が生きている行数。過ぎると 1 段ほどけて、子の字・部品に戻る">Life <input id="life" type="range" min="1" max="64" step="1" value="12"><b id="lifev">12</b></label>
-   <span class="hint">横に並ぶ（2〜3 個）か、上の行の部品の下に来る（上下・囲み）と字になる。生きている字は部品をそのマスに押さえ、まわりの計算に効く</span>
+   <span class="hint">横に並ぶ（2〜3 個）か、上の行の部品の下に来る（上下・囲み）と字になる。字は計算には手を出さず、部品がそのマスに残っている間だけ生きる</span>
   </div>
   <div class="row"><span class="cat">Map</span>
    <label title="時間をランダムな長さの帯に割り、帯ごとに全幅で 1 つのルールを使う。ids：入力の字の部品を IDS の順に 1 つずつ帯にする（ルールは部品ごと）。none：全体を 1 つのルールで">Split <select id="split"><option value="ids" selected>ids（部品の順に帯を切り替える）</option><option value="bands">bands（帯ごとに新しいルール）</option><option value="grid">grid（帯の中を列に割る）</option><option value="columns">columns（列だけ。時間では切り替えない）</option><option value="none">none（ルール 1 つ）</option></select></label>
