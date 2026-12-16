@@ -89,11 +89,11 @@ footer a{color:var(--mute)}
   </div>
   <div class="row"><span class="cat">Tape</span>
    <label title="1 行のマスの数">Width <input id="w" type="range" min="20" max="120" step="1" value="40"><b id="wv">40</b></label>
-   <label>Aspect <select id="aspect"><option value="1.5" selected>2:3</option><option value="1.333">3:4</option><option value="1">1:1</option><option value="1.777">9:16</option><option value="0.75">4:3</option><option value="3">1:3</option></select></label>
+   <label>Aspect <select id="aspect"><option value="1.5" selected>2:3</option><option value="1.333">3:4</option><option value="1">1:1</option><option value="1.777">9:16</option><option value="0.75">4:3</option><option value="0.5625">16:9</option><option value="3">1:3</option></select></label>
    <label>Init <select id="init"><option value="random" selected>random</option><option value="sparse">sparse</option><option value="single">single</option></select></label>
    <label title="random（Blank あり）・sparse で、最初の行に部品をまく割合">Density <input id="density" type="range" min="0.01" max="0.9" step="0.01" value="0.5"><b id="densityv">0.50</b></label>
    <label>Seed <input id="seed" type="number" min="0" max="999999" value="0"></label>
-   <label title="↓ PNG で書き出すときの 1 マスの大きさ（画面の表示とは別）">PNG cell <input id="pngcell" type="number" min="8" max="128" step="1" value="40"> px</label>
+   <label title="↓ PNG で書き出す大きさ（画面の表示とは別）。固定の大きさでは、テープの比と違うぶんは地の色の余白になり、出典の 1 行は下の余白の中に入る">PNG <select id="pngsize"><option value="fit" selected>比率そのまま（長辺 3840）</option><option value="3840x2160">4K 横 3840×2160</option><option value="2160x3840">4K 縦 2160×3840</option><option value="1920x1080">FHD 横 1920×1080</option><option value="1080x1920">FHD 縦 1080×1920</option><option value="2160x2160">正方形 2160×2160</option></select></label>
    <label title="H 行を越えても止めず、古い行を上へ流す。切ると H 行で止まる"><input id="scroll" type="checkbox" checked> Scroll</label>
    <label title="Grow の速さ（行/秒）。画面が埋まるまで（最初の H 行）は速く伸ばす">Speed <input id="speed" type="range" min="1" max="12" step="1" value="6"><b id="speedv">6</b></label>
   </div>
