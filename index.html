@@ -71,7 +71,7 @@ footer a{color:var(--mute)}
    <span id="ptable" class="hint"></span>
   </div>
   <div class="row"><span class="cat">Emerge</span>
-   <label title="並んだ部品が字の組み立てどおりになったら、その字が新しい状態になる（さらに大きな字の部品にもなる）。off：入力の字を重ねて描くだけ">Emerge <select id="emerge"><option value="off">off（入力の字を重ねて描く）</option><option value="input">input（入力の字の系図の中）</option><option value="all" selected>all（辞書のすべての字）</option></select></label>
+   <label title="並んだ部品が辞書の字の組み立てどおりになったら、その字が生まれる（さらに大きな字の部品にもなる）。OFF なら、入力の字の形に揃ったところを重ねて描くだけ"><input id="emerge" type="checkbox" checked> Emerge</label>
    <label id="lifel" title="字が生きている行数。過ぎると 1 段ほどけて、子の字・部品に戻る">Life <input id="life" type="range" min="1" max="64" step="1" value="12"><b id="lifev">12</b></label>
    <span class="hint">横に並ぶ（2〜3 個）か、上の行の部品の下に来る（上下・囲み）と字になる。生きている字は部品をそのマスに押さえ、まわりの計算に効く</span>
   </div>
