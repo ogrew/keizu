@@ -342,9 +342,7 @@ function regionsUI(){ const el=$('regions'); el.innerHTML=''; if(!S.RS||S.c.spli
     sel.onchange=()=>{ ROVR[st.key]=sel.value; restart(); };
     const code=document.createElement('input'); code.type='text'; code.readOnly=true; code.tabIndex=-1; code.value=R.code; code.title='この部品のルールの番号（見るだけ）：'+R.code;
     code.style.cssText='width:120px;font-family:Mono,ui-monospace,monospace;color:var(--mute);background:var(--bg)';
-    const tag=document.createElement('span'); tag.className='hint'; tag.style.whiteSpace='nowrap'; tag.textContent=(ROVR[st.key]?'手動':'ランダム')+(R.ok===false?' · 止まる／カオス':'');
-    tag.title=ROVR[st.key]?'メニューで選んだ種類（⚄ で戻る）':'⚄ で引いた種類';
-    row.append(sel,code,tag); el.appendChild(row); }); }
+    row.append(sel,code); el.appendChild(row); }); }
 // ⚄ の乱数：その種類で、止まらずカオスでもないルールを新しく引き、その Rule # を返す（cyclic は番号が無いので空）。'seed' は種（Split≠none の Rule #）
 function randomCode(type){ if(type==='seed')return String(Math.floor(Math.random()*4294967295)); if(type==='cyclic')return '';
   return goodRule(type,S.P,'dice'+Math.random()).code; }
