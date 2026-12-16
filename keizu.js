@@ -329,22 +329,18 @@ function drawMap(ctx,cp,top){ const {W,H,Rg}=S, rows=Math.min(H,S.T-top), GR=1<<
   for(let y=0;y<rows;y++)for(let x=0;x<W;x++){ const a=m(y,x); if(seen.has(a)||(x>0&&m(y,x-1)===a)||(y>0&&m(y-1,x)===a))continue; seen.add(a);
     const G=S.gens[Math.floor(a/GR)], rid=a%GR, t=G.regionName(rid)+' '+G.RS[rid].type, px=x*cp+3*DPR, py=y*cp+3*DPR, tw=ctx.measureText(t).width; ctx.fillStyle='rgba(255,255,255,0.88)'; ctx.fillRect(px-2*DPR,py-2*DPR,tw+4*DPR,fs+4*DPR); ctx.fillStyle='#dc281e'; ctx.fillText(t,px,py); }
   ctx.restore(); }
-// PNG：いま画面にある H 行を描き直して書き出す（まだ H 行に満たなければ H 行まで伸ばしてから）。大きさは PNG の欄で選ぶ（画面の表示とは別）
-//   fit：テープの比のまま、長辺 3840px。下に余白を足して出典の案内を 1 行入れる（ouhen の動画と同じ）
-//   幅x高さ：その大きさちょうど。1 マスは収まるいちばん大きい整数 px、余りは地の色で上下左右に均等に。出典の 1 行は下の余白の中
+// PNG：いま画面にある H 行を、PNG cell の大きさで描き直して書き出す（まだ H 行に満たなければ H 行まで伸ばしてから。大きすぎるときは縮める）。
+//   下に余白を足し、出典の案内を 1 行入れる（ouhen の動画と同じ）
 const CREDIT='credits: ogrew.github.io/keizu/credits.html';
 function creditColor(paper){ const rgb=/^#[0-9a-f]{6}$/i.test(paper)?paper.slice(1).match(/../g).map(x=>parseInt(x,16)):[255,255,255];
   const lin=rgb.map(x=>{ x/=255; return x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4; }); const light=lin[0]*0.2126+lin[1]*0.7152+lin[2]*0.0722, ink=light>0.179?0:255;
   return 'rgb('+rgb.map(x=>Math.round(ink*0.8+x*0.2)).join(',')+')'; }
 function exportPNG(){ if(S.T<S.H)advance(S.H-S.T);
-  const v=V(), sel=$('pngsize').value, W=S.W, H=S.H; let Wt,Ht,cp,m,ox=0,oy=0;
-  if(sel==='fit'){ cp=Math.max(1,Math.floor(3840/Math.max(W,H))); Wt=W*cp; m=Math.max(18,Math.round(Wt*0.028)); Ht=H*cp+m; }
-  else { [Wt,Ht]=sel.split('x').map(Number); m=Math.max(18,Math.round(Math.min(Wt,Ht)*0.03)); cp=Math.max(1,Math.floor(Math.min(Wt/W,(Ht-m)/H)));
-    ox=Math.floor((Wt-W*cp)/2); oy=Math.floor((Ht-m-H*cp)/2); }
-  const c=document.createElement('canvas'); c.width=Wt; c.height=Ht; const ctx=c.getContext('2d');
-  ctx.fillStyle=v.paper; ctx.fillRect(0,0,Wt,Ht); ctx.save(); ctx.translate(ox,oy); drawWindow(ctx,cp,makeSprites(v,cp),v); ctx.restore();
-  const size=Math.max(9,Math.min(Wt*0.0105*1.6,m*0.5)); ctx.font=size+'px Mono, ui-monospace, Menlo, monospace'; ctx.fillStyle=creditColor(v.paper); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(CREDIT,Wt/2,Ht-m*0.5);
-  const name='keizu_'+S.chars.join('')+'_'+(S.RS?S.c.split:S.c.prule+'-'+S.R.code)+(S.c.emerge?'_em':'')+(S.G.i?'_g'+(S.G.i+1)+S.G.chars.join(''):'')+'_s'+S.c.seed+(winTop()?'_r'+winTop():'')+'_'+S.W+'x'+S.H+'_'+Wt+'x'+Ht+'.png';
+  const v=V(); let cp=Math.max(4,+$('pngcell').value|0); while(cp>4&&(S.W*cp>16000||S.H*cp>16000||S.W*S.H*cp*cp>2.4e8))cp--;
+  const Wp=S.W*cp, Hp=S.H*cp, m=Math.max(18,Math.round(Wp*0.028)); const c=document.createElement('canvas'); c.width=Wp; c.height=Hp+m; const ctx=c.getContext('2d');
+  ctx.fillStyle=v.paper; ctx.fillRect(0,0,c.width,c.height); drawWindow(ctx,cp,makeSprites(v,cp),v);
+  const size=Math.max(9,Math.min(Wp*0.0105*1.6,m*0.5)); ctx.font=size+'px Mono, ui-monospace, Menlo, monospace'; ctx.fillStyle=creditColor(v.paper); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(CREDIT,Wp/2,Hp+m*0.5);
+  const name='keizu_'+S.chars.join('')+'_'+(S.RS?S.c.split:S.c.prule+'-'+S.R.code)+(S.c.emerge?'_em':'')+(S.G.i?'_g'+(S.G.i+1)+S.G.chars.join(''):'')+'_s'+S.c.seed+(winTop()?'_r'+winTop():'')+'_'+S.W+'x'+S.H+'_'+c.width+'px.png';
   c.toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }); }
 // Grow：止めたところから伸ばす／Stop：止める（止めた画面を ↓ PNG で書き出せる）／Restart：上の行から伸ばし直す
 //   Scroll を切ると、H 行で止まる（そこで ▶ を押すと上から）
