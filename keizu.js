@@ -329,15 +329,19 @@ function drawMap(ctx,cp,top){ const {W,H,Rg}=S, rows=Math.min(H,S.T-top), GR=1<<
   for(let y=0;y<rows;y++)for(let x=0;x<W;x++){ const a=m(y,x); if(seen.has(a)||(x>0&&m(y,x-1)===a)||(y>0&&m(y-1,x)===a))continue; seen.add(a);
     const G=S.gens[Math.floor(a/GR)], rid=a%GR, t=G.regionName(rid)+' '+G.RS[rid].type, px=x*cp+3*DPR, py=y*cp+3*DPR, tw=ctx.measureText(t).width; ctx.fillStyle='rgba(255,255,255,0.88)'; ctx.fillRect(px-2*DPR,py-2*DPR,tw+4*DPR,fs+4*DPR); ctx.fillStyle='#dc281e'; ctx.fillText(t,px,py); }
   ctx.restore(); }
-// PNG：いま画面にある H 行を、PNG cell の大きさで描き直して書き出す（まだ H 行に満たなければ H 行まで伸ばしてから。大きすぎるときは縮める）。
+// PNG：いま画面にある H 行を、Cell size の大きさで描き直して書き出す（まだ H 行に満たなければ H 行まで伸ばしてから。大きすぎるときは縮める）。
 //   下に余白を足し、出典の案内を 1 行入れる（ouhen の動画と同じ）
 const CREDIT='credits: ogrew.github.io/keizu/credits.html';
 function creditColor(paper){ const rgb=/^#[0-9a-f]{6}$/i.test(paper)?paper.slice(1).match(/../g).map(x=>parseInt(x,16)):[255,255,255];
   const lin=rgb.map(x=>{ x/=255; return x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4; }); const light=lin[0]*0.2126+lin[1]*0.7152+lin[2]*0.0722, ink=light>0.179?0:255;
   return 'rgb('+rgb.map(x=>Math.round(ink*0.8+x*0.2)).join(',')+')'; }
+// 書き出す大きさ：幅＝Cell count × Cell size、高さ＝行数 × Cell size ＋ 出典の行の余白。大きすぎるときは Cell size を縮める。Cell size の横に、この大きさを出しておく
+function pngSize(W,H){ let cp=Math.max(4,+$('pngcell').value|0); while(cp>4&&(W*cp>16000||H*cp>16000||W*H*cp*cp>2.4e8))cp--;
+  const Wp=W*cp, Hp=H*cp, m=Math.max(18,Math.round(Wp*0.028)); return {cp,Wp,Hp,m}; }
+function pngReadout(){ const W=+$('w').value, H=Math.round(W*+$('aspect').value), {Wp,Hp,m}=pngSize(W,H), t=Wp+' × '+(Hp+m)+' px';
+  $('pngsizev').textContent='→ '+t; $('pngbtn').title='いま画面にある '+H+' 行を '+t+' で書き出す'; }
 function exportPNG(){ if(S.T<S.H)advance(S.H-S.T);
-  const v=V(); let cp=Math.max(4,+$('pngcell').value|0); while(cp>4&&(S.W*cp>16000||S.H*cp>16000||S.W*S.H*cp*cp>2.4e8))cp--;
-  const Wp=S.W*cp, Hp=S.H*cp, m=Math.max(18,Math.round(Wp*0.028)); const c=document.createElement('canvas'); c.width=Wp; c.height=Hp+m; const ctx=c.getContext('2d');
+  const v=V(), {cp,Wp,Hp,m}=pngSize(S.W,S.H); const c=document.createElement('canvas'); c.width=Wp; c.height=Hp+m; const ctx=c.getContext('2d');
   ctx.fillStyle=v.paper; ctx.fillRect(0,0,c.width,c.height); drawWindow(ctx,cp,makeSprites(v,cp),v);
   const size=Math.max(9,Math.min(Wp*0.0105*1.6,m*0.5)); ctx.font=size+'px Mono, ui-monospace, Menlo, monospace'; ctx.fillStyle=creditColor(v.paper); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(CREDIT,Wp/2,Hp+m*0.5);
   const name='keizu_'+S.chars.join('')+'_'+(S.RS?S.c.split:S.c.prule+'-'+S.R.code)+(S.c.emerge?'_em':'')+(S.G.i?'_g'+(S.G.i+1)+S.G.chars.join(''):'')+'_s'+S.c.seed+(winTop()?'_r'+winTop():'')+'_'+S.W+'x'+S.H+'_'+c.width+'px.png';
@@ -391,7 +395,7 @@ function randomCode(type){ if(type==='seed')return String(Math.floor(Math.random
   return goodRule(type,S.P,'dice'+Math.random()).code; }
 function info(){ const n=S.P.states.length; $('kinfo').innerHTML=S.chars.map(ch=>esc(ch)+'＝'+idsHTML(idsOf(collapse(DATA.c[ch].t,S.depth)))).join('　')+' → 部品 '+n+' 個'+(S.P.off?'＋空':'')+(n<3?' · 状態が少ない：字を足すと（例：釧 → 釧路）柄が豊かになる':''); }
 function status(){ if(!S)return; $('status').textContent=S.G.chars.join('')+(S.G.i?' · 第 '+(S.G.i+1)+' 世代':'')+' · '+S.W+'×'+S.H+' · '+(S.RS?'split '+S.c.split:S.c.prule)+(S.c.emerge?' · emerge':'')+' · seed '+S.c.seed+' · row '+S.T+(playing?'':' · stopped'); }
-function readouts(){ const sp=$('split').value; $('mapopts').style.display=sp==='none'?'none':'flex';
+function readouts(){ pngReadout(); const sp=$('split').value; $('mapopts').style.display=sp==='none'?'none':'flex';
   $('idshint').style.display=sp==='ids'?'':'none'; $('bandl').style.display=sp==='columns'?'none':''; $('ncolsl').style.display=(sp==='grid'||sp==='columns')?'':'none'; $('typesl').style.display=sp==='ids'?'none':'';
   $('pcodel').style.display=$('pcoderand').style.display=sp==='ids'?'none':''; // ids の部品ごとのルールは Map の欄の ⚄ で
   $('prulel').style.display=(sp==='ids'||(sp!=='none'&&$('types').value==='mixed'))?'none':''; // Rule の種類を使うのは none と、Types=same の bands / grid / columns だけ
@@ -400,7 +404,7 @@ function readouts(){ const sp=$('split').value; $('mapopts').style.display=sp===
 // 計算に関わる設定：作り直して H 行まで描く。見た目だけの設定：描き直すだけ
 ['band','ncols','irregular','types','split','blend','pcode','blank','emerge','life','gens','w','aspect','init','density','seed'].forEach(k=>{ $(k).oninput=readouts; $(k).onchange=()=>{ readouts(); refill(); }; });
 ['sw','pad','spell','fade','tone','ink','paper','mapov'].forEach(k=>{ $(k).oninput=()=>{ readouts(); if(S)drawAll(); }; $(k).onchange=$(k).oninput; });
-$('speed').oninput=readouts; $('scroll').onchange=readouts;
+$('speed').oninput=readouts; $('pngcell').oninput=pngReadout; $('scroll').onchange=readouts;
 $('prule').onchange=()=>{ if($('split').value==='none')$('pcode').value=''; restart(); }; // ルールの種類が変わると番号の意味も変わるので、字から決め直す
 $('kanji').onchange=()=>{ if(!charsIn().length){ $('kinfo').textContent='この字はデータにないか、ほどけない'; return; } restart(); };
 // ⚄ Kanji：熟語＝JMdict のよく使う 2 字の熟語から 1 つ／2 字＝字の一覧から 1 字ずつ別々に 2 字
