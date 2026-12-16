@@ -58,15 +58,16 @@ function edgeShape(node,W,d){ if(!node||d<=0)return null; const o=node.o, off=ne
   if(o==='⿰'||o==='⿲'){ const n=o==='⿰'?2:3; for(let x=0;x<W;x++)off[x]=Math.round(Math.floor(x*n/W)*d/(n-1)); return off; }
   const cl=CLOSED[o]; if(!cl)return null; const q=Math.max(1,Math.round(W/4));
   for(let x=0;x<W;x++)off[x]=((cl.includes('l')&&x<q)||(cl.includes('r')&&x>=W-q))?d:0; return off; }
-// 行 t までの帯を作っておく
-function ensureEpochs(s,t){ const c=s.c, W=s.W;
-  while(s.epEnd<=t){ const i=s.ep.length, t0=s.epEnd, prev=s.ep[i-1], len=c.split==='columns'?Infinity:Math.max(8,Math.round(c.irregular?c.band*(0.35+s.er()*1.3):c.band));
+// 行 t までの帯を作っておく。世代交代では、世代の帯の数（genBands）を作ったら止め、次の帯の始まりを世代の変わり目（genAt）にする
+function ensureEpochs(s,t){ const c=s.c, W=s.W, G=s.G;
+  while(s.epEnd<=t&&s.genAt==null){ const i=s.ep.length, j=i-G.ep0, t0=s.epEnd, prev=j>0?s.ep[i-1]:null, len=c.split==='columns'?Infinity:Math.max(8,Math.round(c.irregular?c.band*(0.35+s.er()*1.3):c.band));
     let segs, off=null;
-    if(c.split==='ids'){ const q=s.seq, a=q[(i-1+q.length)%q.length], b=q[i%q.length]; segs=[{x1:W,rid:b.s}];
+    if(c.split==='ids'){ const q=s.seq, a=q[(j-1+q.length)%q.length], b=q[j%q.length]; segs=[{x1:W,rid:b.s}];
       if(prev)off=edgeShape(lcaOf(a,b)||s.P.layout,W,Math.min(Math.round(W/4),Math.floor(prev.len/2))); }
     else { const nc=c.split==='bands'?1:c.ncols, ws=splitInt(W,Array.from({length:nc},()=>c.irregular?0.35+s.er()*1.3:1)); let x=0;
-      segs=ws.map((w,j)=>{ x+=w; const rid=s.RS.length; s.RS.push(s.blockRule(rid)); s.ridName.push(c.split==='bands'?'帯'+(i+1):c.split==='columns'?'列'+(j+1):(i+1)+'-'+(j+1)); return {x1:x,rid}; }); }
-    s.ep.push({t0,len,off,segs}); s.epEnd=t0+len; } }
+      segs=ws.map((w,k)=>{ x+=w; const rid=s.RS.length; s.RS.push(s.blockRule(rid)); s.ridName.push(c.split==='bands'?'帯'+(i+1):c.split==='columns'?'列'+(k+1):(i+1)+'-'+(k+1)); return {x1:x,rid}; }); }
+    s.ep.push({t0,len,off,segs}); s.epEnd=t0+len;
+    if(s.genBands&&j+1>=s.genBands)s.genAt=s.epEnd; } }
 // 行 t・列 x の領域（ids は部品の状態、ほかはブロックの番号）
 function regionAt(s,t,x){ ensureEpochs(s,t); const ep=s.ep; let lo=0,hi=ep.length-1; while(lo<hi){ const m=(lo+hi+1)>>1; if(ep[m].t0<=t)lo=m; else hi=m-1; }
   if(lo>0&&ep[lo].off&&t<ep[lo].t0+ep[lo].off[x])lo--; const g=ep[lo].segs; for(const q of g)if(x<q.x1)return q.rid; return g[g.length-1].rid; }
@@ -158,7 +159,7 @@ function emerge(s,t,row){ const W=s.W, life=s.c.life, cool=new Uint8Array(W), li
   const prevAt=new Array(W).fill(null); for(const p of s.prevU)if(p.name&&!(p.tok&&live.has(p.tok.id)))prevAt[p.x]=p;
   const form=(U,i,n,e,dir)=>{ const g=U.slice(i,i+n), x=g[0].x, w=g.reduce((a,u)=>a+u.w,0), gone=new Set(g.map(u=>u.tok).filter(Boolean));
     const k={id:s.nid++,e,x,w,base:row.slice(x,x+w),kids:g.map(u=>({x:u.x,w:u.w,tok:u.tok})),born:t,dir};
-    s.tok=s.tok.filter(q=>!gone.has(q)); s.tok.push(k); s.births++; s.born.set(e.name,(s.born.get(e.name)||0)+1);
+    s.tok=s.tok.filter(q=>!gone.has(q)); s.tok.push(k); s.births++; s.born.set(e.name,(s.born.get(e.name)||0)+1); s.G.born.set(e.name,(s.G.born.get(e.name)||0)+1);
     U.splice(i,n,{x,w,name:e.name,tok:k,cool:false}); };
   const U=unitsOf(s,row,cool);
   for(let changed=true,guard=0;changed&&guard<W;guard++){ changed=false;
@@ -175,9 +176,9 @@ function emerge(s,t,row){ const W=s.W, life=s.c.life, cool=new Uint8Array(W), li
 function spellRow(s,t){ const {W,H,A,C}=s, at=(y,x)=>(y%H)*W+x;
   for(const w of s.words){ const n=w.seq.length, wi=s.P.words.indexOf(w);
     if(w.dir==='h'){ for(let x=0;x+n<=W;x++){ let ok=true; for(let i=0;i<n&&ok;i++){ const q=at(t,x+i); ok=!C[q]&&A[q]===w.seq[i]; }
-      if(ok){ for(let i=0;i<n;i++)C[at(t,x+i)]=1; s.items.push({t,y0:t,x,w:n,h:1,wi}); s.births++; x+=n-1; } } }
+      if(ok){ for(let i=0;i<n;i++)C[at(t,x+i)]=1; s.items.push({t,y0:t,x,w:n,h:1,wi,g:s.G.i}); s.births++; x+=n-1; } } }
     else if(t+1>=n&&n<=H){ const y0=t-n+1; for(let x=0;x<W;x++){ let ok=true; for(let i=0;i<n&&ok;i++){ const q=at(y0+i,x); ok=!C[q]&&A[q]===w.seq[i]; }
-      if(ok){ for(let i=0;i<n;i++)C[at(y0+i,x)]=1; s.items.push({t,y0,x,w:1,h:n,wi}); s.births++; } } } } }
+      if(ok){ for(let i=0;i<n;i++)C[at(y0+i,x)]=1; s.items.push({t,y0,x,w:1,h:n,wi,g:s.G.i}); s.births++; } } } } }
 
 // =====================================================================
 // 計算：compute で地図・ルールを作り、step で 1 行ずつ下へ。テープは H 行の輪（いちばん新しい H 行だけ持つ）
@@ -185,42 +186,78 @@ function spellRow(s,t){ const {W,H,A,C}=s, at=(y,x)=>(y%H)*W+x;
 // =====================================================================
 let S=null;
 function cfg(){ return {band:+$('band').value,ncols:+$('ncols').value,irregular:$('irregular').checked,types:$('types').value,split:$('split').value,blend:+$('blend').value,prule:$('prule').value,pcode:$('pcode').value.trim(),blank:$('blank').checked,
-  emerge:$('emerge').checked,life:+$('life').value,
+  emerge:$('emerge').checked,life:+$('life').value,gens:$('gens').checked,
   W:+$('w').value,aspect:+$('aspect').value,init:$('init').value,density:+$('density').value,seed:+$('seed').value|0}; }
 function charsIn(){ return [...($('kanji').value||'')].filter(c=>DATA.c[c]); }
 function compute(){ const c=cfg(); let chars=charsIn(); if(!chars.length)chars=['釧','路'];
+  const W=c.W, H=Math.round(W*c.aspect), s={c,chars,W,H};
+  if(c.split!=='none'){ s.ep=[]; s.epEnd=0; s.er=rng(autoCode(chars.join('')+'|'+c.pcode,'epoch')+c.seed*31); }
+  const r=s.r=rng(autoCode(chars.join(''),'i')+c.seed*7919+1);
+  s.other=()=>s.K>1?1+Math.floor(r()*(s.K-1)):0; // 0 以外の状態を 1 つ（部品が 1 種類しかない字＝林・多 など で Blank なしなら 0 しかない）
+  s.seedCell=()=>!c.blank?Math.floor(r()*s.K):(r()<Math.max(c.density,0.2)?s.other():0); // まき直しの 1 マス（Blank ありなら空の地に部品をまく）
+  s.A=new Uint8Array(W*H); s.C=new Uint8Array(W*H); s.Rg=new Int32Array(W*H); s.Gr=new Int32Array(H); s.src=new Uint8Array(W); s.T=0; s.items=[]; s.births=0;
+  s.tok=[]; s.prevU=[]; s.nid=0; s.born=new Map(); s.gens=[];
+  setupGen(s,chars,0);
+  S=s; step(s); ruleInfo(); regionsUI(); legend(); info(); }
+// 世代（Generations）：入力の字から始め、世代の帯をひと回りしたら、その世代でいちばん多く生まれた字の上位 2 つを次の世代の親にする。
+//   親の字をいちばん深くまでほどいた部品が、次の世代の状態になる（テープは、同じ名前の部品はそのまま、ほかはまき直して引き継ぐ）
+//   1 世代の長さ：ids は部品の帯をひと回り、bands / grid は部品の数だけの帯、none は Band × 部品の数の行。columns は時間で切り替えないので世代も変わらない
+function setupGen(s,chars,t0){ const c=s.c;
   const depth=Math.max(1,...chars.map(x=>maxDepth(DATA.c[x].t))); // いつもいちばん深くまでほどく（複数字なら、いちばん深い字の段）
-  const W=c.W, H=Math.round(W*c.aspect), P=buildParts(chars,depth,c.blank,'⿱'), K=P.K;
-  const s={c,chars,depth,W,H,P,K};
+  const P=buildParts(chars,depth,c.blank,'⿱'), K=P.K;
+  Object.assign(s,{P,K,depth,R:null,RS:null,seq:null,ridName:null,genAt:null});
+  const G={i:s.gens.length,chars,P,t0,ep0:s.ep?s.ep.length:0,born:new Map()}; s.gens.push(G); s.G=G;
   // ルール：split=none なら全体で 1 つ（Rule # を入れたらその番号のまま、空欄なら止まらずカオスでもないものを引く）。
   //   ids：部品ごとに 1 つ。種は部品名＋IDSALT（Map の欄の ⚄）、種類はメニューで選んだもの（ROVR）か、種から引く。bands / grid / columns：帯（ブロック）ができるたびに 1 つ
   const sal=chars.join('')+'|'+c.pcode;
-  if(c.split==='none'){ s.R=c.pcode!==''?makeRule(c.prule,c.pcode,P,chars.join('')):goodRule(c.prule,P,chars.join('')); s.RS=null; }
-  else { s.ep=[]; s.epEnd=0; s.er=rng(autoCode(sal,'epoch')+c.seed*31); s.R=null;
-    if(c.split==='ids'){ s.seq=leafSeq(P.layout); s.RS=new Array(K).fill(null); s.regionName=a=>P.states[a-P.off].name;
-      P.states.forEach((st,i)=>{ const salt=st.key+'|'+IDSALT; s.RS[i+P.off]=ROVR[st.key]?goodRule(ROVR[st.key],P,salt):autoRule(P,salt); });
-      s.RS[0]=s.RS[0]||s.RS[P.off]; }
-    else { s.RS=[]; s.ridName=[]; s.regionName=a=>s.ridName[a];
-      s.blockRule=rid=>{ const salt='blk'+rid+'|'+sal+'|'+c.seed; return c.types==='mixed'?autoRule(P,salt):goodRule(c.prule,P,salt); }; } }
-  const r=s.r=rng(autoCode(chars.join(''),'i')+c.seed*7919+1);
-  s.other=()=>K>1?1+Math.floor(r()*(K-1)):0; // 0 以外の状態を 1 つ（部品が 1 種類しかない字＝林・多 など で Blank なしなら 0 しかない）
-  s.seedCell=()=>!c.blank?Math.floor(r()*K):(r()<Math.max(c.density,0.2)?s.other():0); // まき直しの 1 マス（Blank ありなら空の地に部品をまく）
-  s.A=new Uint8Array(W*H); s.C=new Uint8Array(W*H); s.Rg=new Int32Array(W*H); s.src=new Uint8Array(W); s.T=0; s.items=[]; s.births=0;
+  if(c.split==='none')s.R=c.pcode!==''&&G.i===0?makeRule(c.prule,c.pcode,P,chars.join('')):goodRule(c.prule,P,chars.join(''));
+  else if(c.split==='ids'){ s.seq=leafSeq(P.layout); s.RS=new Array(K).fill(null); s.regionName=a=>P.states[a-P.off].name;
+    P.states.forEach((st,i)=>{ const salt=st.key+'|'+IDSALT; s.RS[i+P.off]=ROVR[st.key]?goodRule(ROVR[st.key],P,salt):autoRule(P,salt); });
+    s.RS[0]=s.RS[0]||s.RS[P.off]; }
+  else { s.RS=[]; const names=s.ridName=[]; s.regionName=a=>names[a];
+    s.blockRule=rid=>{ const salt='blk'+rid+'|'+sal+'|'+c.seed; return c.types==='mixed'?autoRule(P,salt):goodRule(c.prule,P,salt); }; }
   s.words=P.words.filter(w=>w.seq.length>=2).sort((a,b)=>b.seq.length-a.seq.length);
-  s.tok=[]; s.prevU=[]; s.nid=0; s.born=new Map();
-  S=s; step(s); ruleInfo(); regionsUI(); legend(); info(); }
+  const parts=Math.max(3,K-P.off);
+  s.genBands=c.emerge&&c.gens&&c.split!=='columns'?(c.split==='ids'?s.seq.length:parts):0;
+  if(c.emerge&&c.gens&&c.split==='none')s.genAt=t0+Math.round(c.band*parts);
+  Object.assign(G,{K,R:s.R,RS:s.RS,regionName:s.regionName}); }
+// 部品の名前 → その部品を（いちばん深い段で）持つ字。世代交代で親戚を探すのに使う
+let PART_IDX=null;
+function partIndex(){ if(!PART_IDX){ PART_IDX=new Map(); for(const ch of DATA.order){ const names=new Set(); eachLeaf(DATA.c[ch].t,l=>{ if(l.e)names.add(l.e); }); for(const n of names){ if(!PART_IDX.has(n))PART_IDX.set(n,[]); PART_IDX.get(n).push(ch); } } } return PART_IDX; }
+// 次の世代の親：この世代で生まれた字（辞書でほどける字）を多い順に。部品が 3 つ以上になる組を、
+//   1. 生まれた字どうしの 2 字、2. 生まれた字と今の親の 1 字（片親を引き継ぐ）、3. 生まれた字 1 字 の順に探す。
+//   4. 新しい字が生まれていなければ（入力の字を組み直しただけなど）、今の部品を持つ辞書の字（親戚）を 1 つ迎え、いちばん多く生まれた字と組ませる。
+//   最近の世代と同じ組は選ばない
+function nextParents(s){ const key=ch=>ch.slice().sort().join(''), recent=new Set(s.gens.slice(-6).map(g=>key(g.chars))), cur=s.G.chars;
+  const ranked=[...s.G.born].filter(([n])=>DATA.c[n]).sort((a,b)=>b[1]-a[1]).map(([n])=>n), born=ranked.filter(n=>!cur.includes(n)).slice(0,8);
+  const ok=ch=>new Set(ch).size===ch.length&&!recent.has(key(ch))&&buildParts(ch,Math.max(1,...ch.map(x=>maxDepth(DATA.c[x].t))),s.c.blank,'⿱').states.length>=3;
+  for(let i=0;i<born.length;i++)for(let j=i+1;j<born.length;j++)if(ok([born[i],born[j]]))return [born[i],born[j]];
+  for(const b of born)for(const c of cur)if(ok([b,c]))return [b,c];
+  for(const b of born)if(ok([b]))return [b];
+  const idx=partIndex(), rel=[...new Set(s.P.states.flatMap(st=>idx.get(st.name)||[]))].filter(ch=>!cur.includes(ch)), top=ranked[0]||cur[0];
+  for(let n=0;n<40&&rel.length;n++){ const r=rel[Math.floor(s.r()*rel.length)]; if(ok([top,r]))return [top,r]; if(ok([r]))return [r]; }
+  return null; }
+// 行 t で世代を変える。src は上の行（前の世代の状態）。変えられなければ（親になる字が無ければ）、同じ世代をもうひと回り続ける
+function switchGen(s,t,src){ const old=s.P, next=nextParents(s);
+  if(!next){ s.genAt=null; s.G.ep0=s.ep?s.ep.length:0; s.G.born=new Map(); if(s.c.split==='none')s.genAt=t+Math.round(s.c.band*Math.max(3,s.K-old.off)); return; }
+  setupGen(s,next,t); const P=s.P, idx=new Map(P.states.map((st,i)=>[st.name,i+P.off]));
+  for(let x=0;x<s.W;x++){ const v=src[x]; if(old.off&&v===0)continue; const st=old.states[v-old.off], m=st&&idx.get(st.name); src[x]=m!=null?m:s.other(); }
+  s.tok=[]; if(typeof regionsUI==='function'){ ruleInfo(); regionsUI(); info(); } }
 // 行 t（= S.T）を作る。行 0 は最初のテープ
-function step(s){ const {W,H,K,c,r}=s, t=s.T, o=(t%H)*W, row=s.A.subarray(o,o+W), RS=s.RS, rg=s.Rg.subarray(o,o+W); s.C.fill(0,o,o+W);
+function step(s){ const {W,H,c,r}=s, t=s.T, o=(t%H)*W, row=s.A.subarray(o,o+W), rg=s.Rg.subarray(o,o+W); s.C.fill(0,o,o+W);
+  if(t>0){ const p=((t-1)%H)*W; for(let x=0;x<W;x++)s.src[x]=s.A[p+x]; if(s.genAt!=null&&t>=s.genAt)switchGen(s,t,s.src); }
+  const K=s.K, RS=s.RS; s.Gr[t%H]=s.G.i;
   if(RS)for(let x=0;x<W;x++)rg[x]=regionAt(s,t,x);
   if(t===0){
     if(c.init==='single')row[W>>1]=K-1;
     else if(!c.blank&&c.init==='random'){ for(let x=0;x<W;x++)row[x]=Math.floor(r()*K); } // 空の無いテープ：どの部品も同じ確率
     else { const p=c.init==='sparse'?c.density*0.08:c.density; for(let x=0;x<W;x++)if(r()<p)row[x]=s.other(); } } // 0（空、または最初の部品）の地に、ほかをまく
-  else { const p=((t-1)%H)*W, src=s.src; let uniform=true; for(let x=0;x<W;x++){ src[x]=s.A[p+x]; if(src[x]!==src[0])uniform=false; }
+  else { const src=s.src; let uniform=true; for(let x=0;x<W;x++)if(src[x]!==src[0])uniform=false;
     if(uniform){ for(let x=0;x<W;x++)src[x]=s.seedCell(); } // 行が全部同じ状態で止まったら（空だけ・1 つの部品だけ）、まき直して続ける
     // Blend：ルールを、行・列を ±Blend だけずらした所の領域から読む（境目がぼける。Show borders の線はずらさない領域で）
     const jr=RS&&c.blend>0?rng(autoCode(s.chars.join('')+'|'+t,'b')+c.seed):null, d=()=>Math.round((jr()*2-1)*c.blend);
-    for(let x=0;x<W;x++){ const R=!RS?s.R:jr?RS[regionAt(s,Math.max(0,t+d()),Math.min(W-1,Math.max(0,x+d())))]:RS[rg[x]];
+    const tmin=s.G.t0, tmax=s.genAt!=null?s.genAt-1:Infinity; // ぼかしで読む行は、この世代の中だけ
+    for(let x=0;x<W;x++){ const R=!RS?s.R:jr?RS[regionAt(s,Math.min(tmax,Math.max(tmin,t+d())),Math.min(W-1,Math.max(0,x+d())))]:RS[rg[x]];
       row[x]=nextPart(R,K,src[(x-1+W)%W],src[x],src[(x+1)%W]); } }
   if(c.emerge)emerge(s,t,row); else spellRow(s,t);
   s.T++; if(s.T%H===0)s.items=s.items.filter(it=>it.t>=s.T-H); }
@@ -241,23 +278,25 @@ function spriteOf(strokes,w,h,color,mode,pad,lw){ const c=document.createElement
   const bw=w-2*pad, bh=h-2*pad; let sx=bw/(x1-x0), sy=bh/(y1-y0), ox=pad, oy=pad; if(mode==='keep'){ const sc=Math.min(sx,sy); ox=pad+(bw-(x1-x0)*sc)/2; oy=pad+(bh-(y1-y0)*sc)/2; sx=sy=sc; }
   x.strokeStyle=color; x.lineWidth=lw; x.lineCap='round'; x.lineJoin='round'; x.beginPath();
   for(const fl of strokes){ x.moveTo(ox+(fl[0]-x0)*sx,oy+(fl[1]-y0)*sy); for(let k=2;k<fl.length;k+=2)x.lineTo(ox+(fl[k]-x0)*sx,oy+(fl[k+1]-y0)*sy); } x.stroke(); return c; }
-// 部品・字のスプライト（cp：1 マスの px。画面用と PNG 用で別に作る）。Emerge の字は出てきたときに作る
-function makeSprites(v,cp){ const P=S.P, pad=cp*v.pad, lw=Math.max(1,cp*v.sw), fade=mix(v.ink,v.paper,v.fade), tc=new Map();
-  return {ink:P.states.map(st=>spriteOf(st.strokes,cp,cp,v.ink,'keep',pad,lw)),fade:P.states.map(st=>spriteOf(st.strokes,cp,cp,fade,'keep',pad,lw)),
-    tone:P.states.map((st,i)=>mix(v.paper,v.ink,0.05+0.13*i/Math.max(1,P.states.length-1))),
-    word:P.words.map(w=>{ const n=w.seq.length; return w.dir==='h'?spriteOf(w.strokes,n*cp,cp,v.ink,'em',pad,lw):spriteOf(w.strokes,cp,n*cp,v.ink,'em',pad,lw); }),
-    tok:(e,w)=>{ const k=e.key+'|'+w; if(!tc.has(k))tc.set(k,spriteOf(e.strokes,w*cp,cp,v.ink,e.em?'em':'fit',pad,lw)); return tc.get(k); }}; }
+// 部品・字のスプライト（cp：1 マスの px。画面用と PNG 用で別に作る）。部品は世代ごと（gen(i)）、Emerge の字は出てきたときに作る
+function makeSprites(v,cp){ const pad=cp*v.pad, lw=Math.max(1,cp*v.sw), fade=mix(v.ink,v.paper,v.fade), tc=new Map(), gc=new Map();
+  const gen=i=>{ if(!gc.has(i)){ const P=S.gens[i].P;
+      gc.set(i,{ink:P.states.map(st=>spriteOf(st.strokes,cp,cp,v.ink,'keep',pad,lw)),fade:P.states.map(st=>spriteOf(st.strokes,cp,cp,fade,'keep',pad,lw)),
+        tone:P.states.map((st,j)=>mix(v.paper,v.ink,0.05+0.13*j/Math.max(1,P.states.length-1))),
+        word:P.words.map(w=>{ const n=w.seq.length; return w.dir==='h'?spriteOf(w.strokes,n*cp,cp,v.ink,'em',pad,lw):spriteOf(w.strokes,cp,n*cp,v.ink,'em',pad,lw); })}); }
+    return gc.get(i); };
+  return {gen,tok:(e,w)=>{ const k=e.key+'|'+w; if(!tc.has(k))tc.set(k,spriteOf(e.strokes,w*cp,cp,v.ink,e.em?'em':'fit',pad,lw)); return tc.get(k); }}; }
 function sprites(v){ const key=[CP,v.ink,v.paper,v.pad,v.sw,v.fade].join('|'); if(!(SPR&&SPR.key===key&&SPR.S===S))SPR=Object.assign(makeSprites(v,CP),{key,S}); return SPR; }
-// 1 マス（x, y は画面のマス目）。cov：字になったマス
+// 1 マス（x, y は画面のマス目）。sp はその行の世代のスプライト。cov：字になったマス
 function drawCell(ctx,cp,sp,v,x,y,s,cov){ const off=S.P.off; if(off&&s===0)return; const k=s-off;
   if(v.tone){ ctx.fillStyle=sp.tone[k]; ctx.fillRect(x*cp,y*cp,cp,cp); }
   if(cov&&v.spell==='kanji')return; ctx.drawImage((v.spell==='off'||cov)?sp.ink[k]:sp.fade[k],x*cp,y*cp); }
-function drawRow(ctx,cp,sp,v,t,top){ const {W,H,A,C}=S, o=(t%H)*W; for(let x=0;x<W;x++)drawCell(ctx,cp,sp,v,x,t-top,A[o+x],C[o+x]); }
+function drawRow(ctx,cp,sp,v,t,top){ const {W,H,A,C}=S, o=(t%H)*W, gs=sp.gen(S.Gr[t%H]); for(let x=0;x<W;x++)drawCell(ctx,cp,gs,v,x,t-top,A[o+x],C[o+x]); }
 // 字（items：t はいちばん下の行、y0 はいちばん上の行）
 function drawItem(ctx,cp,sp,v,it,top){
-  if(v.spell==='kanji'){ ctx.fillStyle=v.paper; ctx.fillRect(it.x*cp,(it.y0-top)*cp,it.w*cp,it.h*cp); ctx.drawImage(it.e?sp.tok(it.e,it.w):sp.word[it.wi],it.x*cp,(it.y0-top)*cp); return; }
+  if(v.spell==='kanji'){ ctx.fillStyle=v.paper; ctx.fillRect(it.x*cp,(it.y0-top)*cp,it.w*cp,it.h*cp); ctx.drawImage(it.e?sp.tok(it.e,it.w):sp.gen(it.g).word[it.wi],it.x*cp,(it.y0-top)*cp); return; }
   // ink / off：部品のまま。縦の字は下の行で字になったとわかるので、上の行を描き直す
-  for(let t=Math.max(it.y0,top);t<it.t;t++){ const q=(t%S.H)*S.W+it.x; ctx.fillStyle=v.paper; ctx.fillRect(it.x*cp,(t-top)*cp,cp,cp); drawCell(ctx,cp,sp,v,it.x,t-top,S.A[q],S.C[q]); } }
+  for(let t=Math.max(it.y0,top);t<it.t;t++){ const q=(t%S.H)*S.W+it.x; ctx.fillStyle=v.paper; ctx.fillRect(it.x*cp,(t-top)*cp,cp,cp); drawCell(ctx,cp,sp.gen(S.Gr[t%S.H]),v,it.x,t-top,S.A[q],S.C[q]); } }
 function drawWindow(ctx,cp,sp,v){ const top=winTop(); ctx.fillStyle=v.paper; ctx.fillRect(0,0,S.W*cp,S.H*cp);
   for(let t=top;t<S.T;t++)drawRow(ctx,cp,sp,v,t,top); for(const it of S.items)if(it.t>=top)drawItem(ctx,cp,sp,v,it,top); }
 function drawAll(){ const v=V(); layoutCanvas(); drawWindow(g,CP,sprites(v),v); drawOverlay(v); status(); }
@@ -269,11 +308,11 @@ function paint(oldT){ const v=V(), sp=sprites(v), H=S.H, top=winTop(), k=top-Mat
   drawOverlay(v); }
 // Map の表示（別のキャンバスに重ねる。PNG には入らない）：領域の境目（赤い線）と、部品の名前・ルール。領域ごとに、いちばん上の行の左端に置く
 function drawOverlay(v){ const top=winTop(), key=top+':'+S.T+':'+v.mapov; if(key===ovKey)return; ovKey=key; og.clearRect(0,0,ov.width,ov.height); if(v.mapov&&S.RS)drawMap(og,CP,top); }
-function drawMap(ctx,cp,top){ const {W,H,Rg,RS}=S, rows=Math.min(H,S.T-top), m=(y,x)=>Rg[((top+y)%H)*W+x]; ctx.save(); ctx.strokeStyle='#dc281e'; ctx.lineWidth=Math.max(1.5,cp*0.08); ctx.beginPath();
+function drawMap(ctx,cp,top){ const {W,H,Rg}=S, rows=Math.min(H,S.T-top), GR=1<<20, m=(y,x)=>S.Gr[(top+y)%H]*GR+Rg[((top+y)%H)*W+x]; // 領域は世代ごとに番号が違うので、世代と組にして比べる ctx.save(); ctx.strokeStyle='#dc281e'; ctx.lineWidth=Math.max(1.5,cp*0.08); ctx.beginPath();
   for(let y=0;y<rows;y++)for(let x=0;x<W;x++){ const a=m(y,x); if(x<W-1&&m(y,x+1)!==a){ ctx.moveTo((x+1)*cp,y*cp); ctx.lineTo((x+1)*cp,(y+1)*cp); } if(y<rows-1&&m(y+1,x)!==a){ ctx.moveTo(x*cp,(y+1)*cp); ctx.lineTo((x+1)*cp,(y+1)*cp); } } ctx.stroke();
   const fs=Math.max(11*DPR,cp*0.62), seen=new Set(); ctx.font=fs+'px "Hiragino Mincho ProN","Yu Mincho",serif'; ctx.textBaseline='top';
   for(let y=0;y<rows;y++)for(let x=0;x<W;x++){ const a=m(y,x); if(seen.has(a)||(x>0&&m(y,x-1)===a)||(y>0&&m(y-1,x)===a))continue; seen.add(a);
-    const t=S.regionName(a)+' '+RS[a].type, px=x*cp+3*DPR, py=y*cp+3*DPR, tw=ctx.measureText(t).width; ctx.fillStyle='rgba(255,255,255,0.88)'; ctx.fillRect(px-2*DPR,py-2*DPR,tw+4*DPR,fs+4*DPR); ctx.fillStyle='#dc281e'; ctx.fillText(t,px,py); }
+    const G=S.gens[Math.floor(a/GR)], rid=a%GR, t=G.regionName(rid)+' '+G.RS[rid].type, px=x*cp+3*DPR, py=y*cp+3*DPR, tw=ctx.measureText(t).width; ctx.fillStyle='rgba(255,255,255,0.88)'; ctx.fillRect(px-2*DPR,py-2*DPR,tw+4*DPR,fs+4*DPR); ctx.fillStyle='#dc281e'; ctx.fillText(t,px,py); }
   ctx.restore(); }
 // PNG：いま画面にある H 行を、PNG cell の大きさで描き直して書き出す（まだ H 行に満たなければ H 行まで伸ばしてから。大きすぎるときは縮める）。
 //   下に余白を足し、出典の案内を 1 行入れる（ouhen の動画と同じ）
@@ -286,7 +325,7 @@ function exportPNG(){ if(S.T<S.H)advance(S.H-S.T);
   const Wp=S.W*cp, Hp=S.H*cp, m=Math.max(18,Math.round(Wp*0.028)); const c=document.createElement('canvas'); c.width=Wp; c.height=Hp+m; const ctx=c.getContext('2d');
   ctx.fillStyle=v.paper; ctx.fillRect(0,0,c.width,c.height); drawWindow(ctx,cp,makeSprites(v,cp),v);
   const size=Math.max(9,Math.min(Wp*0.0105*1.6,m*0.5)); ctx.font=size+'px Mono, ui-monospace, Menlo, monospace'; ctx.fillStyle=creditColor(v.paper); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(CREDIT,Wp/2,Hp+m*0.5);
-  const name='keizu_'+S.chars.join('')+'_'+(S.RS?S.c.split:S.c.prule+'-'+S.R.code)+(S.c.emerge?'_em':'')+'_s'+S.c.seed+(winTop()?'_r'+winTop():'')+'_'+S.W+'x'+S.H+'_'+c.width+'px.png';
+  const name='keizu_'+S.chars.join('')+'_'+(S.RS?S.c.split:S.c.prule+'-'+S.R.code)+(S.c.emerge?'_em':'')+(S.G.i?'_g'+(S.G.i+1)+S.G.chars.join(''):'')+'_s'+S.c.seed+(winTop()?'_r'+winTop():'')+'_'+S.W+'x'+S.H+'_'+c.width+'px.png';
   c.toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }); }
 // Grow：止めたところから伸ばす／Stop：止める（止めた画面を ↓ PNG で書き出せる）／Restart：上の行から伸ばし直す
 //   Scroll を切ると、H 行で止まる（そこで ▶ を押すと上から）
@@ -317,7 +356,8 @@ function ruleInfo(){ const R=S.R;
 function legend(){ const P=S.P, k=n=>'<span class="k">'+idsHTML(n)+'</span>';
   let h='<span>状態 '+stateNames().map((n,i)=>i+'='+k(n)).join(' ')+'</span>';
   if(!S.c.emerge){ if(P.words.length)h+='<span>字 '+P.words.map(w=>k(w.ch)+'＝'+idsHTML(w.ids)+(w.dir==='h'?'（横）':'（上→下）')).join('　')+'</span>'; h+='<span>字になった '+S.births+'</span>'; }
-  else { const top=[...S.born].sort((a,b)=>b[1]-a[1]).slice(0,16); h+='<span>生まれた字 '+S.births+(top.length?'：'+top.map(([n,c])=>k(n)+'×'+c).join(' '):'')+(S.born.size>16?' …':'')+'</span>'; }
+  else { const top=[...S.G.born].sort((a,b)=>b[1]-a[1]).slice(0,16); h+='<span>生まれた字 '+S.births+(top.length?'：'+top.map(([n,c])=>k(n)+'×'+c).join(' '):'')+(S.G.born.size>16?' …':'')+'</span>';
+    if(S.gens.length>1)h+='<span>系図 '+S.gens.slice(-6).map(g=>k(g.chars.join(''))).join(' → ')+'</span>'; }
   $('legend').innerHTML=h; }
 // Map の欄：⚄ 1 つで、全部の部品のルール（種類と番号）をまとめて引き直す。種類は部品ごとにメニューでも変えられる（ROVR に残る）。番号は見るだけ
 function regionsUI(){ const el=$('regions'); el.innerHTML=''; if(!S.RS||S.c.split!=='ids')return; const P=S.P, used=new Set(S.seq.map(q=>q.s));
@@ -335,15 +375,15 @@ function regionsUI(){ const el=$('regions'); el.innerHTML=''; if(!S.RS||S.c.spli
 function randomCode(type){ if(type==='seed')return String(Math.floor(Math.random()*4294967295)); if(type==='cyclic')return '';
   return goodRule(type,S.P,'dice'+Math.random()).code; }
 function info(){ const n=S.P.states.length; $('kinfo').innerHTML=S.chars.map(ch=>esc(ch)+'＝'+idsHTML(idsOf(collapse(DATA.c[ch].t,S.depth)))).join('　')+' → 部品 '+n+' 個'+(S.P.off?'＋空':'')+(n<3?' · 状態が少ない：字を足すと（例：釧 → 釧路）柄が豊かになる':''); }
-function status(){ if(!S)return; $('status').textContent=S.chars.join('')+' · '+S.W+'×'+S.H+' · '+(S.RS?'split '+S.c.split:S.c.prule)+(S.c.emerge?' · emerge':'')+' · seed '+S.c.seed+' · row '+S.T+(playing?'':' · stopped'); }
+function status(){ if(!S)return; $('status').textContent=S.G.chars.join('')+(S.G.i?' · 第 '+(S.G.i+1)+' 世代':'')+' · '+S.W+'×'+S.H+' · '+(S.RS?'split '+S.c.split:S.c.prule)+(S.c.emerge?' · emerge':'')+' · seed '+S.c.seed+' · row '+S.T+(playing?'':' · stopped'); }
 function readouts(){ const sp=$('split').value; $('mapopts').style.display=sp==='none'?'none':'flex';
   $('idshint').style.display=sp==='ids'?'':'none'; $('bandl').style.display=sp==='columns'?'none':''; $('ncolsl').style.display=(sp==='grid'||sp==='columns')?'':'none'; $('typesl').style.display=sp==='ids'?'none':'';
   $('pcodel').style.display=$('pcoderand').style.display=sp==='ids'?'none':''; // ids の部品ごとのルールは Map の欄の ⚄ で
   $('prulel').style.display=(sp==='ids'||(sp!=='none'&&$('types').value==='mixed'))?'none':''; // Rule の種類を使うのは none と、Types=same の bands / grid / columns だけ
-  $('lifel').style.display=$('emerge').checked?'':'none';
+  $('lifel').style.display=$('gensl').style.display=$('emerge').checked?'':'none';
   for(const [k,d] of [['band',0],['ncols',0],['blend',0],['life',0],['w',0],['density',2],['speed',0],['sw',3],['pad',2],['fade',2]])$(k+'v').textContent=(+$(k).value).toFixed(d); }
 // 計算に関わる設定：作り直して H 行まで描く。見た目だけの設定：描き直すだけ
-['band','ncols','irregular','types','split','blend','pcode','blank','emerge','life','w','aspect','init','density','seed'].forEach(k=>{ $(k).oninput=readouts; $(k).onchange=()=>{ readouts(); refill(); }; });
+['band','ncols','irregular','types','split','blend','pcode','blank','emerge','life','gens','w','aspect','init','density','seed'].forEach(k=>{ $(k).oninput=readouts; $(k).onchange=()=>{ readouts(); refill(); }; });
 ['sw','pad','spell','fade','tone','ink','paper','mapov'].forEach(k=>{ $(k).oninput=()=>{ readouts(); if(S)drawAll(); }; $(k).onchange=$(k).oninput; });
 $('speed').oninput=readouts; $('scroll').onchange=readouts;
 $('prule').onchange=()=>{ if($('split').value==='none')$('pcode').value=''; restart(); }; // ルールの種類が変わると番号の意味も変わるので、字から決め直す
