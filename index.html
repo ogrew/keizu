@@ -105,13 +105,6 @@ footer a{color:var(--mute)}
    <label>Ink <input id="ink" type="color" value="#111111"></label>
    <label>Paper <input id="paper" type="color" value="#ffffff"></label>
   </div>
-  <div class="row"><span class="cat">Inject</span>
-   <label title="最初の字の字形をラスタ化し、字形の上で部品を 1 つ先へずらす"><input id="inject" type="checkbox"> C3 — 字形を混ぜる</label>
-   <span id="injopts" class="sub" style="display:none"><label>Mix <select id="mixm"><option value="edge" selected>edge（輪郭の行だけ）</option><option value="xor">xor（字形の上は毎行）</option><option value="or">or（最後の部品で上書き）</option></select></label>
-    <label>Strength <input id="strength" type="range" min="0.05" max="1" step="0.05" value="1"><b id="strengthv">1.00</b></label>
-    <label>Weight <input id="gw" type="range" min="0.02" max="0.2" step="0.005" value="0.08"><b id="gwv">0.080</b></label>
-    <label>Area <select id="garea"><option value="keep" selected>keep（正方形で中央）</option><option value="stretch">stretch（全体）</option></select></label></span>
-  </div>
  </aside>
 <main>
  <div id="wrap"><div id="stagebox"><canvas id="stage"></canvas><canvas id="overlay"></canvas></div></div>
