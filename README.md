@@ -47,7 +47,7 @@ Rule # を手で入れたときは、その番号のまま使う（試し走り�
   - none：ルール 1 つ
   - Blend（境目のぼかし）、Show borders（帯・ブロックの境目の赤い線と、部品・ルールの名前を重ねる。初期は OFF。PNG には入らない）
   - 行が全部同じ状態で止まったら（空だけ・1 つの部品だけ）、その行をまき直して続ける
-- **TAPE**：Width、Aspect、Init（random / sparse / single）、Density、Seed、PNG cell（書き出すときの 1 マスの px）、Scroll（切ると H 行で止まる）、Speed（1〜12 行/秒。画面が埋まるまでの最初の H 行は約 1.5 秒で速く伸ばす）
+- **TAPE**：Width、Aspect、Init（random / sparse / single）、Density、Seed、PNG cell（書き出すときの 1 マスの px。書き出す大きさ＝Width × PNG cell、高さ＝行数 × PNG cell。横に結果の px を出す）、Scroll（切ると H 行で止まる）、Speed（1〜12 行/秒。画面が埋まるまでの最初の H 行は約 1.5 秒で速く伸ばす）
 - **GLYPH**：Stroke、Pad、Spell（字になったところを kanji / ink / off）、Fade（字になっていない部品の薄さ）、Tone、Ink、Paper
 
 画面では、いちばん新しい H 行をウィンドウに収まる大きさで描く。↓ PNG はその H 行を（まだ H 行に満たなければ H 行まで伸ばしてから）PNG cell の大きさで描き直して書き出し、下部中央に `credits: ogrew.github.io/keizu/credits.html` の 1 行を小さく入れる。
