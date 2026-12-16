@@ -78,13 +78,12 @@ footer a{color:var(--mute)}
   <div class="row"><span class="cat">Map</span>
    <label title="時間をランダムな長さの帯に割り、帯ごとに全幅で 1 つのルールを使う。ids：入力の字の部品を IDS の順に 1 つずつ帯にする（ルールは部品ごと）。none：全体を 1 つのルールで">Split <select id="split"><option value="ids" selected>ids（部品の順に帯を切り替える）</option><option value="bands">bands（帯ごとに新しいルール）</option><option value="grid">grid（帯の中を列に割る）</option><option value="columns">columns（列だけ。時間では切り替えない）</option><option value="none">none（ルール 1 つ）</option></select></label>
    <span id="mapopts" class="sub"><span id="idshint" class="hint">部品を IDS の順（左→右、上→下、外→内）に帯にする。境目の形は前後の部品の共通の親：⿱ はまっすぐ、⿰ は左から順に、囲みは内側が先で閉じた辺があとから</span>
-    <label id="bandl" title="1 本の帯（同じルールが続く行数）の長さ。Irregular なら 0.35〜1.65 倍のランダムな長さ">Band <input id="band" type="range" min="20" max="400" step="10" value="120"><b id="bandv">120</b></label>
+    <label id="bandl" title="1 本の帯（同じルールが続く行数）の長さ。Irregular なら 0.35〜1.65 倍のランダムな長さ">Band <input id="band" type="range" min="20" max="180" step="10" value="80"><b id="bandv">80</b></label>
     <label id="ncolsl" title="空間（横）を割る列の数">Columns <input id="ncols" type="range" min="1" max="8" step="1" value="3"><b id="ncolsv">3</b></label>
     <label title="帯の長さ（と列の幅）を乱数でばらつかせる。grid では帯ごとに列の位置も変わる"><input id="irregular" type="checkbox" checked> Irregular</label>
     <label id="typesl" title="帯（ブロック）ごとのルールの種類。same：すべて Rule の種類／mixed：sum・table・cyclic・bond から引く">Types <select id="types"><option value="same" selected>same</option><option value="mixed">mixed</option></select></label>
     <label title="境目のぼかし（マス）。0 ならきっぱり切り替える">Blend <input id="blend" type="range" min="0" max="8" step="1" value="0"><b id="blendv">0</b></label>
-    <label title="dead：行が全部同じ状態で止まったら（空だけ・1 つの部品だけ）、まき直して続ける。band：時間の境目（帯の切り替わり）でも毎回まき直し、帯ごとに新しく始める">Revive <select id="revive"><option value="dead" selected>dead</option><option value="band">band</option><option value="off">off</option></select></label>
-    <label title="領域の境目と、部品・ルールの名前を重ねる"><input id="mapov" type="checkbox"> Show</label>
+    <label title="帯（ブロック）の境目の赤い線と、部品・ルールの名前を結果に重ねる（PNG には入らない）"><input id="mapov" type="checkbox"> Show borders</label>
     <div id="regions" style="display:flex;flex-direction:column;gap:6px;width:100%"></div></span>
   </div>
   <div class="row"><span class="cat">Tape</span>

@@ -187,7 +187,7 @@ function spellRow(s,t){ const {W,H,A,C}=s, at=(y,x)=>(y%H)*W+x;
 //   地図（Split）と C3 の字形は H 行ごとに繰り返す（行 t は地図の t % H 行目）
 // =====================================================================
 let S=null;
-function cfg(){ return {band:+$('band').value,ncols:+$('ncols').value,irregular:$('irregular').checked,types:$('types').value,revive:$('revive').value,split:$('split').value,blend:+$('blend').value,prule:$('prule').value,pcode:$('pcode').value.trim(),blank:$('blank').checked,
+function cfg(){ return {band:+$('band').value,ncols:+$('ncols').value,irregular:$('irregular').checked,types:$('types').value,split:$('split').value,blend:+$('blend').value,prule:$('prule').value,pcode:$('pcode').value.trim(),blank:$('blank').checked,
   emerge:$('emerge').value,life:+$('life').value,
   inject:$('inject').checked,mixm:$('mixm').value,strength:+$('strength').value,gw:+$('gw').value,garea:$('garea').value,
   W:+$('w').value,aspect:+$('aspect').value,init:$('init').value,density:+$('density').value,seed:+$('seed').value|0}; }
@@ -218,7 +218,7 @@ function compute(){ const c=cfg(); let chars=charsIn(); if(!chars.length)chars=[
   s.words=P.words.filter(w=>w.seq.length>=2).sort((a,b)=>b.seq.length-a.seq.length);
   s.tok=[]; s.prevU=[]; s.nid=0; s.born=new Map(); s.allow=c.emerge==='input'?vocKeys(chars):null;
   S=s; step(s); ruleInfo(); regionsUI(); legend(); info(); }
-// 行 t（= S.T）を作る。行 0 は最初のテープ。Revive：dead＝上の行が全部同じ状態ならまき直す／band＝さらに時間の境目（帯の切り替わり）でもまき直す
+// 行 t（= S.T）を作る。行 0 は最初のテープ
 function step(s){ const {W,H,K,c,r}=s, t=s.T, o=(t%H)*W, row=s.A.subarray(o,o+W), RS=s.RS, rg=s.Rg.subarray(o,o+W); s.C.fill(0,o,o+W);
   if(RS)for(let x=0;x<W;x++)rg[x]=regionAt(s,t,x);
   if(t===0){
@@ -226,9 +226,8 @@ function step(s){ const {W,H,K,c,r}=s, t=s.T, o=(t%H)*W, row=s.A.subarray(o,o+W)
     else if(!c.blank&&c.init==='random'){ for(let x=0;x<W;x++)row[x]=Math.floor(r()*K); } // 空の無いテープ：どの部品も同じ確率
     else { const p=c.init==='sparse'?c.density*0.08:c.density; for(let x=0;x<W;x++)if(r()<p)row[x]=s.other(); } } // 0（空、または最初の部品）の地に、ほかをまく
   else { const p=((t-1)%H)*W, src=s.src; let uniform=true; for(let x=0;x<W;x++){ src[x]=s.A[p+x]; if(src[x]!==src[0])uniform=false; }
-    if(c.revive!=='off'&&uniform){ for(let x=0;x<W;x++)src[x]=s.seedCell(); }
-    else if(c.revive==='band'&&RS){ for(let x=0;x<W;x++)if(rg[x]!==s.Rg[p+x])src[x]=s.seedCell(); }
-    // Blend：ルールを、行・列を ±Blend だけずらした所の領域から読む（境目がぼける。Show の線と Revive=band はずらさない領域で）
+    if(uniform){ for(let x=0;x<W;x++)src[x]=s.seedCell(); } // 行が全部同じ状態で止まったら（空だけ・1 つの部品だけ）、まき直して続ける
+    // Blend：ルールを、行・列を ±Blend だけずらした所の領域から読む（境目がぼける。Show borders の線はずらさない領域で）
     const G=s.G, jr=RS&&c.blend>0?rng(autoCode(s.chars.join('')+'|'+t,'b')+c.seed):null, d=()=>Math.round((jr()*2-1)*c.blend);
     for(let x=0;x<W;x++){ const R=!RS?s.R:jr?RS[regionAt(s,Math.max(0,t+d()),Math.min(W-1,Math.max(0,x+d())))]:RS[rg[x]];
       let v=nextPart(R,K,src[(x-1+W)%W],src[x],src[(x+1)%W]);
@@ -355,7 +354,7 @@ function readouts(){ $('injopts').style.display=$('inject').checked?'inline-flex
   $('lifel').style.display=$('emerge').value==='off'?'none':'';
   for(const [k,d] of [['band',0],['ncols',0],['blend',0],['life',0],['strength',2],['gw',3],['w',0],['density',2],['speed',0],['sw',3],['pad',2],['fade',2]])$(k+'v').textContent=(+$(k).value).toFixed(d); }
 // 計算に関わる設定：作り直して H 行まで描く。見た目だけの設定：描き直すだけ
-['band','ncols','irregular','types','revive','split','blend','pcode','blank','emerge','life','inject','mixm','strength','gw','garea','w','aspect','init','density','seed'].forEach(k=>{ $(k).oninput=readouts; $(k).onchange=()=>{ readouts(); refill(); }; });
+['band','ncols','irregular','types','split','blend','pcode','blank','emerge','life','inject','mixm','strength','gw','garea','w','aspect','init','density','seed'].forEach(k=>{ $(k).oninput=readouts; $(k).onchange=()=>{ readouts(); refill(); }; });
 ['sw','pad','spell','fade','tone','ink','paper','mapov'].forEach(k=>{ $(k).oninput=()=>{ readouts(); if(S)drawAll(); }; $(k).onchange=$(k).oninput; });
 $('speed').oninput=readouts; $('scroll').onchange=readouts;
 $('prule').onchange=()=>{ if($('split').value==='none')$('pcode').value=''; restart(); }; // ルールの種類が変わると番号の意味も変わるので、字から決め直す
