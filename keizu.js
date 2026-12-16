@@ -33,13 +33,18 @@ const partName=(l,ch)=>l.e||('？'+ch+':'+keyOf(l));
 function flatRun(t,ops){ if(isLeaf(t))return [t]; if(!ops.includes(t.o))return null; const out=[]; for(const k of t.k){ const r=flatRun(k,ops); if(!r)return null; out.push(...r); } return out; }
 function eachLeaf(t,f){ if(isLeaf(t))f(t); else t.k.forEach(k=>eachLeaf(k,f)); }
 // layout：帯の順と境目の形を決める木（Split=ids）。入力が複数字なら、字を join（⿱）で並べる。葉の _s はその部品の状態
-function buildParts(chars,depth,blank,join){ const states=[], idx=new Map(), words=[], trees=[], off=blank?1:0;
-  for(const ch of chars){ const CH=DATA.c[ch], tree=collapse(CH.t,Math.min(depth,maxDepth(CH.t)));
-    for(const l of leavesOf(tree)){ const nm=partName(l,ch); if(!idx.has(nm)){ idx.set(nm,states.length+off); states.push({name:l.e||'？',key:nm,strokes:allIdx(l).map(i=>CH.s[i])}); } }
-    eachLeaf(tree,l=>{ l._s=idx.get(partName(l,ch)); }); trees.push(tree);
+// 地：状態 0 は、λ の表で「静かな状態」になり、画面のいちばん多く（6 割前後）を占める。Blank なら 0 は「空」、なければ
+//   インク（画の長さの合計）がいちばん少ない部品を 0 にする（入力の最初の部品が重い字だと、地が重くなるため）。ほかの部品は入力順のまま
+const inkOf=strokes=>strokes.reduce((a,f)=>{ for(let k=2;k<f.length;k+=2)a+=Math.hypot(f[k]-f[k-2],f[k+1]-f[k-1]); return a; },0);
+function buildParts(chars,depth,blank,join){ const states=[], seen=new Set(), words=[], trees=[], off=blank?1:0;
+  for(const ch of chars){ const CH=DATA.c[ch], tree=collapse(CH.t,Math.min(depth,maxDepth(CH.t))); trees.push({ch,CH,tree});
+    for(const l of leavesOf(tree)){ const nm=partName(l,ch); if(!seen.has(nm)){ seen.add(nm); states.push({name:l.e||'？',key:nm,strokes:allIdx(l).map(i=>CH.s[i])}); } } }
+  if(!blank&&states.length>1){ let m=0; states.forEach((st,i)=>{ st.ink=inkOf(st.strokes); if(st.ink<states[m].ink)m=i; }); states.unshift(...states.splice(m,1)); }
+  const idx=new Map(states.map((st,i)=>[st.key,i+off]));
+  for(const {ch,CH,tree} of trees){ eachLeaf(tree,l=>{ l._s=idx.get(partName(l,ch)); });
     const h=flatRun(tree,['⿰','⿲']), v=h?null:flatRun(tree,['⿱','⿳']);
     if(h||v)words.push({ch,dir:h?'h':'v',seq:(h||v).map(l=>idx.get(partName(l,ch))),strokes:CH.s,ids:idsOf(tree)}); }
-  const layout=trees.length===1?trees[0]:{o:join,n:chars.join(''),k:trees};
+  const T=trees.map(q=>q.tree), layout=T.length===1?T[0]:{o:join,n:chars.join(''),k:T};
   return {states,words,K:states.length+off,off,layout}; }
 
 // ---------- 時間を帯に割る（Split） ----------
@@ -64,8 +69,9 @@ function ensureEpochs(s,t){ const c=s.c, W=s.W, G=s.G;
     let segs, off=null;
     if(c.split==='ids'){ const q=s.seq, a=q[(j-1+q.length)%q.length], b=q[j%q.length]; segs=[{x1:W,rid:b.s}];
       if(prev)off=edgeShape(lcaOf(a,b)||s.P.layout,W,Math.min(Math.round(W/4),Math.floor(prev.len/2))); }
+    // 粗密：帯ごと（grid と columns は列ごとにも）に疎・密を交互に
     else { const nc=c.split==='bands'?1:c.ncols, ws=splitInt(W,Array.from({length:nc},()=>c.irregular?0.35+s.er()*1.3:1)); let x=0;
-      segs=ws.map((w,k)=>{ x+=w; const rid=s.RS.length; s.RS.push(s.blockRule(rid)); s.ridName.push(c.split==='bands'?'帯'+(i+1):c.split==='columns'?'列'+(k+1):(i+1)+'-'+(k+1)); return {x1:x,rid}; }); }
+      segs=ws.map((w,k)=>{ x+=w; const rid=s.RS.length; s.RS.push(s.blockRule(rid,(j+k)%2?'dense':'sparse')); s.ridName.push(c.split==='bands'?'帯'+(i+1):c.split==='columns'?'列'+(k+1):(i+1)+'-'+(k+1)); return {x1:x,rid}; }); }
     s.ep.push({t0,len,off,segs}); s.epEnd=t0+len;
     if(s.genBands&&j+1>=s.genBands)s.genAt=s.epEnd; } }
 // 行 t・列 x の領域（ids は部品の状態、ほかはブロックの番号）
@@ -96,7 +102,7 @@ const RULE_TYPES=['sum','table','cyclic','bond'];
 // 試し走り：幅 64 のテープを 96 行走らせ、後半 48 行を見る。横 3 マス・縦 3 行の並びのエントロピー（上限で割った 0〜1）の小さいほうで、
 //   止まった（行の変化が 2% 未満）、単純すぎる（0.2 未満：市松や 2 行周期の縞）、カオス（0.72 超）を外す。
 //   外れたら種を変えて引き直す（GOOD_TRIES 回まで。見つからなければいちばん近いもの）
-const TRY_W=64, TRY_T=96, TRY_L=3, GOOD_TRIES=40;
+const TRY_W=64, TRY_T=96, TRY_L=3, GOOD_TRIES=60;
 function ruleClass(R,K,seed){ if(K<2)return {ok:false,score:9}; const W=TRY_W, r=rng(seed); let row=new Uint8Array(W); for(let x=0;x<W;x++)row[x]=Math.floor(r()*K);
   const f=[]; let act=0;
   for(let t=1;t<=TRY_T;t++){ const nr=new Uint8Array(W); for(let x=0;x<W;x++)nr[x]=nextPart(R,K,row[(x-1+W)%W],row[x],row[(x+1)%W]); if(t>TRY_T/2){ if(f.length)for(let x=0;x<W;x++)if(nr[x]!==row[x])act++; f.push(nr); } row=nr; }
@@ -104,16 +110,21 @@ function ruleClass(R,K,seed){ if(K<2)return {ok:false,score:9}; const W=TRY_W, r
   for(let y=0;y<Hn;y++)for(let x=0;x<W;x++){ let a=0; for(let i=0;i<TRY_L;i++)a=a*K+f[y][(x+i)%W]; cs.set(a,(cs.get(a)||0)+1);
     if(y+TRY_L<=Hn){ let b=0; for(let i=0;i<TRY_L;i++)b=b*K+f[y+i][x]; ct.set(b,(ct.get(b)||0)+1); } }
   const ent=m=>{ let n=0,h=0; for(const v of m.values())n+=v; for(const v of m.values()){ const q=v/n; h-=q*Math.log(q); } return h/Math.min(TRY_L*Math.log(K),Math.log(n)); };
+  let fig=0; for(const r of f)for(let x=0;x<W;x++)if(r[x])fig++; // 密度：地（状態 0）でないマスの割合
   const cx=Math.min(ent(cs),ent(ct)); act/=(Hn-1)*W; const dead=act<0.02||cx<0.2, chaos=cx>0.72;
-  return {ok:!dead&&!chaos,score:dead?1+(0.2-Math.min(cx,0.2))+(0.02-Math.min(act,0.02)):chaos?cx-0.72:0}; }
-// type のルールのうち、止まらずカオスでもないもの（cyclic は 1 通りしかないので試すだけ）
-function goodRule(type,P,salt){ let best=null;
-  for(let i=0;i<(type==='cyclic'?1:GOOD_TRIES);i++){ const R=makeRule(type,'',P,i?salt+'#'+i:salt), m=ruleClass(R,P.K,autoCode(salt,'try'));
-    if(m.ok){ R.ok=true; return R; } if(!best||m.score<best.m.score)best={R,m}; }
-  best.R.ok=false; return best.R; }
+  return {ok:!dead&&!chaos,score:dead?1+(0.2-Math.min(cx,0.2))+(0.02-Math.min(act,0.02)):chaos?cx-0.72:0,dens:fig/(Hn*W)}; }
+// 粗密：帯ごとに、地でないマスの割合（密度）の目標を決める。sparse は 0.35 以下、dense は 0.6 以上（通るルールの下位・上位 3 割ほど）
+const DENS={sparse:[0,0.35],dense:[0.6,1]};
+const densOff=(d,want)=>{ if(!want)return 0; const [a,b]=DENS[want]; return d<a?a-d:d>b?d-b:0; };
+// type のルールのうち、止まらずカオスでもなく、密度が want に入るもの（cyclic は 1 通りしかないので試すだけ）。
+//   見つからなければ、止まらずカオスでもないもののうち密度がいちばん近いもの、それも無ければいちばん近いもの
+function goodRule(type,P,salt,want){ let best=null;
+  for(let i=0;i<(type==='cyclic'?1:GOOD_TRIES);i++){ const R=makeRule(type,'',P,i?salt+'#'+i:salt), m=ruleClass(R,P.K,autoCode(salt,'try')), dv=densOff(m.dens,want);
+    if(m.ok&&dv===0){ R.ok=R.hit=true; return R; } const sc=m.ok?dv:10+m.score; if(!best||sc<best.sc)best={R,sc,ok:m.ok}; }
+  best.R.ok=best.ok; best.R.hit=false; return best.R; }
 // 種類も引く：4 種を salt で並べ替えて、順に goodRule。どれも見つからなければ最初の種類のいちばん近いもの
-function autoRule(P,salt){ const r=rng(autoCode(salt,'type')), order=RULE_TYPES.slice(); for(let i=order.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
-  let first=null; for(const t of order){ const R=goodRule(t,P,salt); if(R.ok)return R; first=first||R; } return first; }
+function autoRule(P,salt,want){ const r=rng(autoCode(salt,'type')), order=RULE_TYPES.slice(); for(let i=order.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
+  let first=null, okOne=null; for(const t of order){ const R=goodRule(t,P,salt,want); if(R.hit)return R; if(R.ok&&!okOne)okOne=R; first=first||R; } return okOne||first; }
 // 次の部品（L・C・Rr は上の行の左・自分・右）
 function nextPart(R,K,L,C,Rr){ switch(R.type){
   case 'sum': return R.table[L+C+Rr];
@@ -212,10 +223,12 @@ function setupGen(s,chars,t0){ const c=s.c;
   const sal=chars.join('')+'|'+c.pcode;
   if(c.split==='none')s.R=c.pcode!==''&&G.i===0?makeRule(c.prule,c.pcode,P,chars.join('')):goodRule(c.prule,P,chars.join(''));
   else if(c.split==='ids'){ s.seq=leafSeq(P.layout); s.RS=new Array(K).fill(null); s.regionName=a=>P.states[a-P.off].name;
-    P.states.forEach((st,i)=>{ const salt=st.key+'|'+IDSALT; s.RS[i+P.off]=ROVR[st.key]?goodRule(ROVR[st.key],P,salt):autoRule(P,salt); });
+    // 粗密：部品の帯の順に、疎・密・疎・密…（同じ部品が二度出るときは最初の順番で）
+    const want=new Map(); s.seq.forEach(q=>{ if(!want.has(q.s))want.set(q.s,want.size%2?'dense':'sparse'); });
+    P.states.forEach((st,i)=>{ const salt=st.key+'|'+IDSALT, w=want.get(i+P.off); s.RS[i+P.off]=ROVR[st.key]?goodRule(ROVR[st.key],P,salt,w):autoRule(P,salt,w); });
     s.RS[0]=s.RS[0]||s.RS[P.off]; }
   else { s.RS=[]; const names=s.ridName=[]; s.regionName=a=>names[a];
-    s.blockRule=rid=>{ const salt='blk'+rid+'|'+sal+'|'+c.seed; return c.types==='mixed'?autoRule(P,salt):goodRule(c.prule,P,salt); }; }
+    s.blockRule=(rid,want)=>{ const salt='blk'+rid+'|'+sal+'|'+c.seed; return c.types==='mixed'?autoRule(P,salt,want):goodRule(c.prule,P,salt,want); }; }
   s.words=P.words.filter(w=>w.seq.length>=2).sort((a,b)=>b.seq.length-a.seq.length);
   const parts=Math.max(3,K-P.off);
   s.genBands=c.emerge&&c.gens&&c.split!=='columns'?(c.split==='ids'?s.seq.length:parts):0;
