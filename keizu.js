@@ -329,13 +329,13 @@ function drawMap(ctx,cp,top){ const {W,H,Rg}=S, rows=Math.min(H,S.T-top), GR=1<<
   for(let y=0;y<rows;y++)for(let x=0;x<W;x++){ const a=m(y,x); if(seen.has(a)||(x>0&&m(y,x-1)===a)||(y>0&&m(y-1,x)===a))continue; seen.add(a);
     const G=S.gens[Math.floor(a/GR)], rid=a%GR, t=G.regionName(rid)+' '+G.RS[rid].type, px=x*cp+3*DPR, py=y*cp+3*DPR, tw=ctx.measureText(t).width; ctx.fillStyle='rgba(255,255,255,0.88)'; ctx.fillRect(px-2*DPR,py-2*DPR,tw+4*DPR,fs+4*DPR); ctx.fillStyle='#dc281e'; ctx.fillText(t,px,py); }
   ctx.restore(); }
-// PNG：いま画面にある H 行を、PNG cell の大きさで描き直して書き出す（まだ H 行に満たなければ H 行まで伸ばしてから。大きすぎるときは縮める）。
+// PNG：いま画面にある H 行を、Cell size の大きさで描き直して書き出す（まだ H 行に満たなければ H 行まで伸ばしてから。大きすぎるときは縮める）。
 //   下に余白を足し、出典の案内を 1 行入れる（ouhen の動画と同じ）
 const CREDIT='credits: ogrew.github.io/keizu/credits.html';
 function creditColor(paper){ const rgb=/^#[0-9a-f]{6}$/i.test(paper)?paper.slice(1).match(/../g).map(x=>parseInt(x,16)):[255,255,255];
   const lin=rgb.map(x=>{ x/=255; return x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4; }); const light=lin[0]*0.2126+lin[1]*0.7152+lin[2]*0.0722, ink=light>0.179?0:255;
   return 'rgb('+rgb.map(x=>Math.round(ink*0.8+x*0.2)).join(',')+')'; }
-// 書き出す大きさ：幅＝Width × PNG cell、高さ＝行数 × PNG cell ＋ 出典の行の余白。大きすぎるときは PNG cell を縮める。PNG cell の横に、この大きさを出しておく
+// 書き出す大きさ：幅＝Cell count × Cell size、高さ＝行数 × Cell size ＋ 出典の行の余白。大きすぎるときは Cell size を縮める。Cell size の横に、この大きさを出しておく
 function pngSize(W,H){ let cp=Math.max(4,+$('pngcell').value|0); while(cp>4&&(W*cp>16000||H*cp>16000||W*H*cp*cp>2.4e8))cp--;
   const Wp=W*cp, Hp=H*cp, m=Math.max(18,Math.round(Wp*0.028)); return {cp,Wp,Hp,m}; }
 function pngReadout(){ const W=+$('w').value, H=Math.round(W*+$('aspect').value), {Wp,Hp,m}=pngSize(W,H), t=Wp+' × '+(Hp+m)+' px';
