@@ -30,7 +30,9 @@ input#kanji{width:5.2em;text-align:center;font:20px/1 "Hiragino Mincho ProN","Yu
 .sub{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;width:100%;padding-left:10px;border-left:1px solid var(--line)}
 main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 14px;overflow:hidden}
 #wrap{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+#stagebox{position:relative;line-height:0}
 canvas#stage{display:block;background:var(--paper);box-shadow:0 0 0 1px var(--line)}
+canvas#overlay{position:absolute;left:0;top:0;pointer-events:none}
 #legend{flex:none;font-family:'Mono',ui-monospace,monospace;font-size:12px;display:flex;gap:6px 14px;flex-wrap:wrap;justify-content:center;align-items:center}
 #legend .k{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-size:16px}
 footer{flex:none;text-align:center;font-size:11px}
@@ -48,7 +50,7 @@ footer a{color:var(--mute)}
 <header>
  <div class="bar">
   <span class="ttl">keizu</span>
-  <button id="growbtn" title="上の行から伸ばし直す（Space）">▶ Grow</button><button id="resetbtn" title="最初のテープを引き直す">⚄ Reset</button><button id="pngbtn">↓ PNG</button>
+  <button id="growbtn" title="伸ばす／止める（Space）。止めたところから続ける">▶ Grow</button><button id="restartbtn" title="上の行から伸ばし直す">↺ Restart</button><button id="resetbtn" title="最初のテープを引き直す">⚄ Reset</button><button id="pngbtn" title="いま画面にある H 行を書き出す">↓ PNG</button>
   <span id="status" class="hint">loading…</span>
   <button id="settoggle" class="toggle">Settings</button>
  </div>
@@ -63,22 +65,25 @@ footer a{color:var(--mute)}
   </div>
   <div class="row"><span class="cat">Rule</span>
    <label id="prulel" title="ルールの種類。Split=none と、Types=same の grid / bands / columns で使う（Split=ids では部品ごとに Map の欄で決めるので出さない）">Rule <select id="prule"><option value="sum" selected>sum（ID の合計で引く表）</option><option value="table">table（3 マスの並びごとの表）</option><option value="cyclic">cyclic（隣が次の部品なら進む）</option><option value="bond">bond（字になる相手に寄る）</option></select></label>
-   <label title="Split=none：ルールの番号（sum では表そのもの、table / bond では表を作る種）。Split=ids：手で変えていない部品のルール（種類と番号）をまとめて引き直す種。空欄なら字・部品から決める">Rule # <input id="pcode" type="text" value="" placeholder="auto" style="width:120px;font-family:Mono,ui-monospace,monospace"></label>
+   <label id="pcodel" title="Split=none：ルールの番号（sum では表そのもの、table / bond では表を作る種）。bands / grid / columns：ブロックのルールをまとめて引き直す種。空欄なら字から決める。Split=ids では使わない（部品ごとのルールは Map の欄）">Rule # <input id="pcode" type="text" value="" placeholder="auto" style="width:120px;font-family:Mono,ui-monospace,monospace"></label>
    <button id="pcoderand" title="ルールを引き直す">⚄ Rule</button>
    <label title="部品に加えて「空」の状態を入れる（何も描かないマス＝余白ができる）"><input id="blank" type="checkbox"> Blank</label>
    <span id="ptable" class="hint"></span>
   </div>
+  <div class="row"><span class="cat">Emerge</span>
+   <label title="並んだ部品が辞書の字の組み立てどおりになったら、その字が生まれる（さらに大きな字の部品にもなる）。OFF なら、入力の字の形に揃ったところを重ねて描くだけ"><input id="emerge" type="checkbox" checked> Emerge</label>
+   <label id="lifel" title="字が生きている行数。過ぎると 1 段ほどけて、子の字・部品に戻る">Life <input id="life" type="range" min="1" max="64" step="1" value="12"><b id="lifev">12</b></label>
+   <span class="hint">横に並ぶ（2〜3 個）か、上の行の部品の下に来る（上下・囲み）と字になる。生きている字は部品をそのマスに押さえ、まわりの計算に効く</span>
+  </div>
   <div class="row"><span class="cat">Map</span>
-   <label title="ids：入力の字の IDS で時空を割り、領域（部品）ごとに別のルールで計算する。none：全体を 1 つのルールで">Split <select id="split"><option value="ids" selected>ids（IDS で時空を割る）</option><option value="grid">grid（時間×空間）</option><option value="bands">bands（時間の帯だけ）</option><option value="columns">columns（空間の列だけ）</option><option value="none">none（ルール 1 つ）</option></select></label>
-   <span id="mapopts" class="sub"><span id="idsopts" style="display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center"><label title="複数字の並べ方。上から順に（時間で割る）／左から順に（空間で割る）">Join <select id="join"><option value="⿱" selected>縦（上から順に＝時間）</option><option value="⿰">横（左から順に＝空間）</option></select></label>
-    <label title="囲みの外側の厚み（領域の幅・高さに対する割合）">Frame <input id="frame" type="range" min="0.06" max="0.4" step="0.01" value="0.2"><b id="framev">0.20</b></label></span>
-    <span id="gridopts" style="display:none;gap:8px 12px;flex-wrap:wrap;align-items:center"><label id="nbandsl" title="時間（縦）を割る帯の数">Bands <input id="nbands" type="range" min="1" max="12" step="1" value="4"><b id="nbandsv">4</b></label>
-     <label id="ncolsl" title="空間（横）を割る列の数">Columns <input id="ncols" type="range" min="1" max="8" step="1" value="3"><b id="ncolsv">3</b></label>
-     <label title="境目の位置を乱数でずらす。grid では帯ごとに列の位置も変わる（レンガ積み）"><input id="irregular" type="checkbox" checked> Irregular</label>
-     <label title="ブロックごとのルールの種類。same：すべて Rule の種類（番号だけ変わる）／mixed：sum・bond・cyclic・table を混ぜる">Types <select id="types"><option value="same" selected>same</option><option value="mixed">mixed</option></select></label></span>
+   <label title="時間をランダムな長さの帯に割り、帯ごとに全幅で 1 つのルールを使う。ids：入力の字の部品を IDS の順に 1 つずつ帯にする（ルールは部品ごと）。none：全体を 1 つのルールで">Split <select id="split"><option value="ids" selected>ids（部品の順に帯を切り替える）</option><option value="bands">bands（帯ごとに新しいルール）</option><option value="grid">grid（帯の中を列に割る）</option><option value="columns">columns（列だけ。時間では切り替えない）</option><option value="none">none（ルール 1 つ）</option></select></label>
+   <span id="mapopts" class="sub"><span id="idshint" class="hint">部品を IDS の順（左→右、上→下、外→内）に帯にする。境目の形は前後の部品の共通の親：⿱ はまっすぐ、⿰ は左から順に、囲みは内側が先で閉じた辺があとから</span>
+    <label id="bandl" title="1 本の帯（同じルールが続く行数）の長さ。Irregular なら 0.35〜1.65 倍のランダムな長さ">Band <input id="band" type="range" min="20" max="180" step="10" value="80"><b id="bandv">80</b></label>
+    <label id="ncolsl" title="空間（横）を割る列の数">Columns <input id="ncols" type="range" min="1" max="8" step="1" value="3"><b id="ncolsv">3</b></label>
+    <label title="帯の長さ（と列の幅）を乱数でばらつかせる。grid では帯ごとに列の位置も変わる"><input id="irregular" type="checkbox" checked> Irregular</label>
+    <label id="typesl" title="帯（ブロック）ごとのルールの種類。same：すべて Rule の種類／mixed：sum・table・cyclic・bond から引く">Types <select id="types"><option value="same" selected>same</option><option value="mixed">mixed</option></select></label>
     <label title="境目のぼかし（マス）。0 ならきっぱり切り替える">Blend <input id="blend" type="range" min="0" max="8" step="1" value="0"><b id="blendv">0</b></label>
-    <label title="dead：行が全部同じ状態で止まったら（空だけ・1 つの部品だけ）、まき直して続ける。band：時間の境目（帯の切り替わり）でも毎回まき直し、帯ごとに新しく始める">Revive <select id="revive"><option value="dead" selected>dead</option><option value="band">band</option><option value="off">off</option></select></label>
-    <label title="領域の境目と、部品・ルールの名前を重ねる"><input id="mapov" type="checkbox"> Show</label>
+    <label title="帯（ブロック）の境目の赤い線と、部品・ルールの名前を結果に重ねる（PNG には入らない）"><input id="mapov" type="checkbox"> Show borders</label>
     <div id="regions" style="display:flex;flex-direction:column;gap:6px;width:100%"></div></span>
   </div>
   <div class="row"><span class="cat">Tape</span>
@@ -88,7 +93,8 @@ footer a{color:var(--mute)}
    <label title="random（Blank あり）・sparse で、最初の行に部品をまく割合">Density <input id="density" type="range" min="0.01" max="0.9" step="0.01" value="0.5"><b id="densityv">0.50</b></label>
    <label>Seed <input id="seed" type="number" min="0" max="999999" value="0"></label>
    <label title="↓ PNG で書き出すときの 1 マスの大きさ（画面の表示とは別）">PNG cell <input id="pngcell" type="number" min="8" max="128" step="1" value="40"> px</label>
-   <label title="Grow の速さ（行/秒）">Speed <input id="speed" type="range" min="2" max="300" step="2" value="30"><b id="speedv">30</b></label>
+   <label title="H 行を越えても止めず、古い行を上へ流す。切ると H 行で止まる"><input id="scroll" type="checkbox" checked> Scroll</label>
+   <label title="Grow の速さ（行/秒）。画面が埋まるまで（最初の H 行）は速く伸ばす">Speed <input id="speed" type="range" min="1" max="12" step="1" value="6"><b id="speedv">6</b></label>
   </div>
   <div class="row"><span class="cat">Glyph</span>
    <label>Stroke <input id="sw" type="range" min="0.03" max="0.16" step="0.005" value="0.07"><b id="swv">0.070</b></label>
@@ -99,16 +105,9 @@ footer a{color:var(--mute)}
    <label>Ink <input id="ink" type="color" value="#111111"></label>
    <label>Paper <input id="paper" type="color" value="#ffffff"></label>
   </div>
-  <div class="row"><span class="cat">Inject</span>
-   <label title="最初の字の字形をラスタ化し、字形の上で部品を 1 つ先へずらす"><input id="inject" type="checkbox"> C3 — 字形を混ぜる</label>
-   <span id="injopts" class="sub" style="display:none"><label>Mix <select id="mixm"><option value="edge" selected>edge（輪郭の行だけ）</option><option value="xor">xor（字形の上は毎行）</option><option value="or">or（最後の部品で上書き）</option></select></label>
-    <label>Strength <input id="strength" type="range" min="0.05" max="1" step="0.05" value="1"><b id="strengthv">1.00</b></label>
-    <label>Weight <input id="gw" type="range" min="0.02" max="0.2" step="0.005" value="0.08"><b id="gwv">0.080</b></label>
-    <label>Area <select id="garea"><option value="keep" selected>keep（正方形で中央）</option><option value="stretch">stretch（全体）</option></select></label></span>
-  </div>
  </aside>
 <main>
- <div id="wrap"><canvas id="stage"></canvas></div>
+ <div id="wrap"><div id="stagebox"><canvas id="stage"></canvas><canvas id="overlay"></canvas></div></div>
  <div id="legend"></div>
  <footer class="hint">keizu · glyphs: <a href="https://kanjivg.tagaini.net/">KanjiVG</a> (CC BY-SA 3.0) · <a href="credits.html">出典・ライセンス</a> · see also <a href="https://ogrew.github.io/rigo/">rigo</a> / <a href="https://ogrew.github.io/naiji/">naiji</a> / <a href="https://ogrew.github.io/jigumi/">jigumi</a> / <a href="https://ogrew.github.io/ouhen/">ouhen</a></footer>
 </main>
