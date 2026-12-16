@@ -65,7 +65,7 @@ footer a{color:var(--mute)}
   </div>
   <div class="row"><span class="cat">Rule</span>
    <label id="prulel" title="ルールの種類。Split=none と、Types=same の grid / bands / columns で使う（Split=ids では部品ごとに Map の欄で決めるので出さない）">Rule <select id="prule"><option value="sum" selected>sum（ID の合計で引く表）</option><option value="table">table（3 マスの並びごとの表）</option><option value="cyclic">cyclic（隣が次の部品なら進む）</option><option value="bond">bond（字になる相手に寄る）</option></select></label>
-   <label title="Split=none：ルールの番号（sum では表そのもの、table / bond では表を作る種）。Split=ids：手で変えていない部品のルール（種類と番号）をまとめて引き直す種。空欄なら字・部品から決める">Rule # <input id="pcode" type="text" value="" placeholder="auto" style="width:120px;font-family:Mono,ui-monospace,monospace"></label>
+   <label id="pcodel" title="Split=none：ルールの番号（sum では表そのもの、table / bond では表を作る種）。bands / grid / columns：ブロックのルールをまとめて引き直す種。空欄なら字から決める。Split=ids では使わない（部品ごとのルールは Map の欄）">Rule # <input id="pcode" type="text" value="" placeholder="auto" style="width:120px;font-family:Mono,ui-monospace,monospace"></label>
    <button id="pcoderand" title="ルールを引き直す">⚄ Rule</button>
    <label title="部品に加えて「空」の状態を入れる（何も描かないマス＝余白ができる）"><input id="blank" type="checkbox"> Blank</label>
    <span id="ptable" class="hint"></span>

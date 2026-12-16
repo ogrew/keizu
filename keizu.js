@@ -9,7 +9,7 @@ function rng(seed){ let a=(seed>>>0)||1; return ()=>{ a+=0x6D2B79F5; let t=a; t=
 const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16));
 function mix(a,b,t){ const A=hex(a),B=hex(b); return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join(''); }
 
-let DATA=null; const ROVR={}; // ROVR：部品 → {type, salt}（Map の欄で部品ごとに変えたルール。type＝選んだ種類、salt＝⚄ で引いた種。字を変えても同じ部品なら残る）
+let DATA=null; const ROVR={}; let IDSALT=''; // ROVR：部品 → 種類（Map の欄のメニューで選んだもの。字を変えても同じ部品なら残る）。IDSALT：Map の欄の ⚄ で引いた種（全部の部品に効く）
 // ---------- 木（葉 {e,i}／節 {o,n,k}） ----------
 const isLeaf=t=>!!t.i;
 const allIdx=t=>isLeaf(t)?t.i.slice():[...new Set(t.k.flatMap(allIdx))].sort((a,b)=>a-b);
@@ -197,12 +197,12 @@ function compute(){ const c=cfg(); let chars=charsIn(); if(!chars.length)chars=[
   const W=c.W, H=Math.round(W*c.aspect), P=buildParts(chars,depth,c.blank,'⿱'), K=P.K;
   const s={c,chars,depth,W,H,P,K};
   // ルール：split=none なら全体で 1 つ（Rule # を入れたらその番号のまま、空欄なら止まらずカオスでもないものを引く）。
-  //   ids：部品ごとに 1 つ。種は ⚄ で引いたもの（ROVR.salt）か部品名（＋Rule #）、種類は選んだもの（ROVR.type）か、種から引く。bands / grid / columns：帯（ブロック）ができるたびに 1 つ
+  //   ids：部品ごとに 1 つ。種は部品名＋IDSALT（Map の欄の ⚄）、種類はメニューで選んだもの（ROVR）か、種から引く。bands / grid / columns：帯（ブロック）ができるたびに 1 つ
   const sal=chars.join('')+'|'+c.pcode;
   if(c.split==='none'){ s.R=c.pcode!==''?makeRule(c.prule,c.pcode,P,chars.join('')):goodRule(c.prule,P,chars.join('')); s.RS=null; }
   else { s.ep=[]; s.epEnd=0; s.er=rng(autoCode(sal,'epoch')+c.seed*31); s.R=null;
     if(c.split==='ids'){ s.seq=leafSeq(P.layout); s.RS=new Array(K).fill(null); s.regionName=a=>P.states[a-P.off].name;
-      P.states.forEach((st,i)=>{ const o=ROVR[st.key]||{}, salt=o.salt||st.key+'|'+c.pcode; s.RS[i+P.off]=o.type?goodRule(o.type,P,salt):autoRule(P,salt); });
+      P.states.forEach((st,i)=>{ const salt=st.key+'|'+IDSALT; s.RS[i+P.off]=ROVR[st.key]?goodRule(ROVR[st.key],P,salt):autoRule(P,salt); });
       s.RS[0]=s.RS[0]||s.RS[P.off]; }
     else { s.RS=[]; s.ridName=[]; s.regionName=a=>s.ridName[a];
       s.blockRule=rid=>{ const salt='blk'+rid+'|'+sal+'|'+c.seed; return c.types==='mixed'?autoRule(P,salt):goodRule(c.prule,P,salt); }; } }
@@ -324,27 +324,27 @@ const RULE_HINT={sum:'左・自分・右の ID の合計で、次の部品を表
   cyclic:'部品を輪にする（入力順）。左か右に「輪の次の部品」があれば進む',bond:'左の部品の「右に来る相手」、右の部品の「左に来る相手」に寄る。無ければ上の部品の「下に来る相手」、それも無ければ表（Rule # はその種）'};
 const stateNames=()=>(S.P.off?['空']:[]).concat(S.P.states.map(x=>x.name));
 function ruleInfo(){ const R=S.R;
-  if(S.RS){ $('ptable').textContent=S.c.split==='ids'?'部品（領域）ごとのルールは Map の欄。種類も番号も部品ごとにランダム（手で変えた部品はそのまま）。Rule # と ⚄ Rule は、手で変えていない部品をまとめて引き直す種':'ブロックごとにルールが変わる（Types=same なら種類は Rule、番号はブロックごとに Rule # と Seed から）。⚄ Rule でまとめて引き直す'; $('pcode').placeholder='auto'; }
+  if(S.RS){ $('ptable').textContent=S.c.split==='ids'?'部品ごとのルールは Map の欄。⚄ で全部の部品の種類と番号をまとめて引き直し、種類は部品ごとにメニューでも変えられる':'ブロックごとにルールが変わる（Types=same なら種類は Rule、番号はブロックごとに Rule # と Seed から）。⚄ Rule でまとめて引き直す'; $('pcode').placeholder='auto'; }
   else { let t=RULE_HINT[R.type]; if(R.type==='sum')t+=' · 表（合計 0..'+(R.table.length-1)+' → 次）：'+[...R.table].join(''); if(R.type==='cyclic')t+=' · '+stateNames().join('→')+'→…'; $('ptable').textContent=t; $('pcode').placeholder=R.type==='cyclic'?'—':'auto '+R.code; } }
 function legend(){ const P=S.P, k=n=>'<span class="k">'+idsHTML(n)+'</span>';
   let h='<span>状態 '+stateNames().map((n,i)=>i+'='+k(n)).join(' ')+'</span>';
   if(S.c.emerge==='off'){ if(P.words.length)h+='<span>字 '+P.words.map(w=>k(w.ch)+'＝'+idsHTML(w.ids)+(w.dir==='h'?'（横）':'（上→下）')).join('　')+'</span>'; h+='<span>字になった '+S.births+'</span>'; }
   else { const top=[...S.born].sort((a,b)=>b[1]-a[1]).slice(0,16); h+='<span>生まれた字 '+S.births+(top.length?'：'+top.map(([n,c])=>k(n)+'×'+c).join(' '):'')+(S.born.size>16?' …':'')+'</span>'; }
   $('legend').innerHTML=h; }
-// Map の欄：部品ごとに、ルールの種類をメニューで選ぶか、⚄ で種類と番号をまとめて引き直す（変えたものは ROVR に残る）
+// Map の欄：⚄ 1 つで、全部の部品のルール（種類と番号）をまとめて引き直す。種類は部品ごとにメニューでも変えられる（ROVR に残る）。番号は見るだけ
 function regionsUI(){ const el=$('regions'); el.innerHTML=''; if(!S.RS||S.c.split!=='ids')return; const P=S.P, used=new Set(S.seq.map(q=>q.s));
-  P.states.forEach((st,i)=>{ const v=i+P.off; if(!used.has(v))return; const R=S.RS[v], o=ROVR[st.key]||{};
+  const dice=document.createElement('button'); dice.textContent='⚄ 部品のルールを引き直す'; dice.style.alignSelf='flex-start'; dice.title='全部の部品の、ルールの種類と番号をまとめてランダムに引き直す（メニューで選んだ種類も戻る）';
+  dice.onclick=()=>{ IDSALT=String(Math.floor(Math.random()*4294967295)); for(const k in ROVR)delete ROVR[k]; restart(); }; el.appendChild(dice);
+  P.states.forEach((st,i)=>{ const v=i+P.off; if(!used.has(v))return; const R=S.RS[v];
     const row=document.createElement('div'); row.style.cssText='display:flex;gap:6px;align-items:center';
     row.innerHTML='<span class="k" style="font:17px/1 Hiragino Mincho ProN,Yu Mincho,serif;min-width:1.3em;color:var(--fg)">'+idsHTML(st.name)+'</span>';
     const sel=document.createElement('select'); RULE_TYPES.forEach(t=>{ const op=document.createElement('option'); op.value=t; op.textContent=t; sel.appendChild(op); }); sel.value=R.type; sel.title='この部品のルールの種類（番号は種から、止まらずカオスでもないものを引く）';
-    sel.onchange=()=>{ ROVR[st.key]={type:sel.value,salt:o.salt}; restart(); };
-    const dice=document.createElement('button'); dice.textContent='⚄'; dice.title='この部品のルールを、種類も番号もまとめて引き直す';
-    dice.onclick=()=>{ ROVR[st.key]={salt:'dice'+Math.random()}; restart(); };
-    const tag=document.createElement('span'); tag.className='hint'; tag.style.whiteSpace='nowrap';
-    tag.textContent=(o.type?'手動':o.salt?'引き直し':'ランダム')+(R.ok===false?' · 止まる／カオス':'');
-    tag.title=o.type||o.salt?'この部品だけ変えたルール（Rule # や ⚄ Rule では変わらない）':'部品名と Rule # から引いたルール（Rule # や ⚄ Rule で変わる）';
-    row.append(sel,dice,tag); el.appendChild(row); });
-  const b=document.createElement('button'); b.textContent='↺ 部品ごとに変えたルールを戻す'; b.style.alignSelf='flex-start'; b.onclick=()=>{ for(const k in ROVR)delete ROVR[k]; restart(); }; el.appendChild(b); }
+    sel.onchange=()=>{ ROVR[st.key]=sel.value; restart(); };
+    const code=document.createElement('input'); code.type='text'; code.readOnly=true; code.tabIndex=-1; code.value=R.code; code.title='この部品のルールの番号（見るだけ）：'+R.code;
+    code.style.cssText='width:120px;font-family:Mono,ui-monospace,monospace;color:var(--mute);background:var(--bg)';
+    const tag=document.createElement('span'); tag.className='hint'; tag.style.whiteSpace='nowrap'; tag.textContent=(ROVR[st.key]?'手動':'ランダム')+(R.ok===false?' · 止まる／カオス':'');
+    tag.title=ROVR[st.key]?'メニューで選んだ種類（⚄ で戻る）':'⚄ で引いた種類';
+    row.append(sel,code,tag); el.appendChild(row); }); }
 // ⚄ の乱数：その種類で、止まらずカオスでもないルールを新しく引き、その Rule # を返す（cyclic は番号が無いので空）。'seed' は種（Split≠none の Rule #）
 function randomCode(type){ if(type==='seed')return String(Math.floor(Math.random()*4294967295)); if(type==='cyclic')return '';
   return goodRule(type,S.P,'dice'+Math.random()).code; }
@@ -352,6 +352,7 @@ function info(){ const n=S.P.states.length; $('kinfo').innerHTML=S.chars.map(ch=
 function status(){ if(!S)return; $('status').textContent=S.chars.join('')+' · '+S.W+'×'+S.H+' · '+(S.RS?'split '+S.c.split:S.c.prule)+(S.c.inject?' + C3':'')+(S.c.emerge!=='off'?' · emerge '+S.c.emerge:'')+' · seed '+S.c.seed+' · row '+S.T+(playing?'':' · stopped'); }
 function readouts(){ $('injopts').style.display=$('inject').checked?'inline-flex':'none'; const sp=$('split').value; $('mapopts').style.display=sp==='none'?'none':'flex';
   $('idshint').style.display=sp==='ids'?'':'none'; $('bandl').style.display=sp==='columns'?'none':''; $('ncolsl').style.display=(sp==='grid'||sp==='columns')?'':'none'; $('typesl').style.display=sp==='ids'?'none':'';
+  $('pcodel').style.display=$('pcoderand').style.display=sp==='ids'?'none':''; // ids の部品ごとのルールは Map の欄の ⚄ で
   $('prulel').style.display=(sp==='ids'||(sp!=='none'&&$('types').value==='mixed'))?'none':''; // Rule の種類を使うのは none と、Types=same の bands / grid / columns だけ
   $('lifel').style.display=$('emerge').value==='off'?'none':'';
   for(const [k,d] of [['band',0],['ncols',0],['blend',0],['life',0],['strength',2],['gw',3],['w',0],['density',2],['speed',0],['sw',3],['pad',2],['fade',2]])$(k+'v').textContent=(+$(k).value).toFixed(d); }
