@@ -96,6 +96,8 @@ footer a{color:var(--mute)}
    <label>Seed <input id="seed" type="number" min="0" max="999999" value="0"></label>
    <label title="↓ PNG で書き出すときの 1 マスの大きさ（画面の表示とは別）。書き出す PNG の幅は Cell count × Cell size、高さは行数（Cell count × Aspect）× Cell size に出典の行の余白">Cell size <input id="pngcell" type="number" min="8" max="128" step="1" value="40"> px <b id="pngsizev" style="min-width:0;text-align:left"></b></label>
    <label title="H 行を越えても止めず、古い行を上へ流す。切ると H 行で止まる"><input id="scroll" type="checkbox" checked> Scroll</label>
+   <label title="行の高さ。motion：上の行から部品が変わったマスが多い行ほど高く、少ない行ほど低い（動いている時間を引き伸ばす）。マスと字は縦に伸びて行を埋める／uniform：そろえる">Height <select id="height"><option value="motion" selected>motion（動く行ほど高く）</option><option value="uniform">uniform（そろえる）</option></select></label>
+   <label id="hrangel" title="motion の高さの幅。行の高さは 1−Range 〜 1+Range 倍">Range <input id="hrange" type="range" min="0" max="0.8" step="0.05" value="0.7"><b id="hrangev">0.70</b></label>
    <label title="Grow の速さ（行/秒）。画面が埋まるまで（最初の H 行）は速く伸ばす">Speed <input id="speed" type="range" min="1" max="12" step="1" value="6"><b id="speedv">6</b></label>
   </div>
   <div class="row"><span class="cat">Glyph</span>

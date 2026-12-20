@@ -201,10 +201,10 @@ function emerge(s,t,row){ const W=s.W, life=s.c.life, cool=new Uint8Array(W), li
       for(let x=u.x;x<u.x+u.w;x++){ const p=prevAt[x]; if(!p||p.x+p.w>u.x+u.w)continue; let e=null; for(const o of VOPS)if((e=look(o+p.name+u.name)))break;
         if(e){ prevAt[x]=null; form(U,i,1,e,'v',p.tok); changed=true; break; } } } }
   s.prevU=unitsOf(s,row,null);
-  const o=(t%s.H)*W; for(const k of s.tok){ s.C.fill(1,o+k.x,o+k.x+k.w); s.items.push({t,y0:t,x:k.x,w:k.w,h:1,e:k.e,birth:k.born===t,lv:k.lv||1,dir:k.dir}); } }
+  const o=(t%s.RN)*W; for(const k of s.tok){ s.C.fill(1,o+k.x,o+k.x+k.w); s.items.push({t,y0:t,x:k.x,w:k.w,h:1,e:k.e,birth:k.born===t,lv:k.lv||1,dir:k.dir}); } }
 
 // Emerge が OFF のとき：入力の字の形どおりに揃ったところを拾う（長い字から、重ならないように）。横は行 t の中、縦は行 t で終わるもの
-function spellRow(s,t){ const {W,H,A,C}=s, at=(y,x)=>(y%H)*W+x;
+function spellRow(s,t){ const {W,A,C}=s, H=s.RN, at=(y,x)=>(y%H)*W+x;
   for(const w of s.words){ const n=w.seq.length, wi=s.P.words.indexOf(w);
     if(w.dir==='h'){ for(let x=0;x+n<=W;x++){ let ok=true; for(let i=0;i<n&&ok;i++){ const q=at(t,x+i); ok=!C[q]&&A[q]===w.seq[i]; }
       if(ok){ for(let i=0;i<n;i++)C[at(t,x+i)]=1; s.items.push({t,y0:t,x,w:n,h:1,wi,g:s.G.i}); s.births++; x+=n-1; } } }
@@ -217,7 +217,7 @@ function spellRow(s,t){ const {W,H,A,C}=s, at=(y,x)=>(y%H)*W+x;
 // =====================================================================
 let S=null;
 function cfg(){ return {band:+$('band').value,ncols:+$('ncols').value,irregular:$('irregular').checked,types:$('types').value,split:$('split').value,blend:+$('blend').value,prule:$('prule').value,pcode:$('pcode').value.trim(),blank:$('blank').checked,
-  emerge:$('emerge').checked,life:+$('life').value,gens:$('gens').checked,
+  emerge:$('emerge').checked,life:+$('life').value,gens:$('gens').checked,height:$('height').value,hrange:+$('hrange').value,
   W:+$('w').value,aspect:+$('aspect').value,init:$('init').value,density:+$('density').value,seed:+$('seed').value|0}; }
 function charsIn(){ return [...($('kanji').value||'')].filter(c=>DATA.c[c]); }
 function compute(){ const c=cfg(); let chars=charsIn(); if(!chars.length)chars=['釧','路'];
@@ -226,7 +226,9 @@ function compute(){ const c=cfg(); let chars=charsIn(); if(!chars.length)chars=[
   const r=s.r=rng(autoCode(chars.join(''),'i')+c.seed*7919+1);
   s.other=()=>s.K>1?1+Math.floor(r()*(s.K-1)):0; // 0 以外の状態を 1 つ（部品が 1 種類しかない字＝林・多 など で Blank なしなら 0 しかない）
   s.seedCell=()=>!c.blank?Math.floor(r()*s.K):(r()<Math.max(c.density,0.2)?s.other():0); // まき直しの 1 マス（Blank ありなら空の地に部品をまく）
-  s.A=new Uint8Array(W*H); s.pp=new Uint8Array(W); s.C=new Uint8Array(W*H); s.Ag=new Uint8Array(W*H); s.Pa=new Uint8Array(W*H); s.Rg=new Int32Array(W*H); s.Gr=new Int32Array(H); s.src=new Uint8Array(W); s.T=0; s.items=[]; s.births=0;
+  // テープは、画面に入るいちばん多い行数（いちばん低い行ばかりのとき）より少し多い行の輪（RN 行）。高さがそろっていれば H 行
+  const RN=s.RN=c.height==='motion'?Math.ceil(H/Math.max(0.2,1-c.hrange))+3:H; s.Cu=new Float64Array(RN); s.cumT=0; s.hist=[]; s.ema=0; s.pOff=null;
+  s.A=new Uint8Array(W*RN); s.pp=new Uint8Array(W); s.C=new Uint8Array(W*RN); s.Ag=new Uint8Array(W*RN); s.Pa=new Uint8Array(W*RN); s.Rg=new Int32Array(W*RN); s.Gr=new Int32Array(RN); s.src=new Uint8Array(W); s.T=0; s.items=[]; s.births=0;
   s.tok=[]; s.prevU=[]; s.nid=0; s.born=new Map(); s.gens=[];
   setupGen(s,chars,0);
   S=s; step(s); ruleInfo(); regionsUI(); legend(); info(); }
@@ -279,14 +281,21 @@ function switchGen(s,t,src){ const old=s.P, next=nextParents(s);
 // 受け継ぎ（Draw の sink / keizu で使う。計算には手を出さない）：行 t の各マスについて
 //   Pa：上の行のどのマスから同じ部品を受け継いだか（0 なし＝新しく現れた、1 左上、2 真上、3 右上）。真上を先に見て、左右どちらもなら行と列で交互に。端は折り返さない
 //   Ag：真上から同じ部品が何行続いているか（斜めに受け継いだら 0 から。動いている模様ほど若い）
-function lineage(s,t,row){ const {W,H}=s, o=(t%H)*W, ag=s.Ag, pa=s.Pa;
+function lineage(s,t,row){ const W=s.W, H=s.RN, o=(t%H)*W, ag=s.Ag, pa=s.Pa;
   if(t===0){ ag.fill(0,o,o+W); pa.fill(0,o,o+W); return; }
   const po=((t-1)%H)*W, src=s.src;
   for(let x=0;x<W;x++){ const v=row[x];
     if(src[x]===v){ pa[o+x]=2; ag[o+x]=Math.min(255,ag[po+x]+1); continue; }
     const l=x>0&&src[x-1]===v, r=x<W-1&&src[x+1]===v; pa[o+x]=l&&r?(((x+t)&1)?1:3):l?1:r?3:0; ag[o+x]=0; } }
+// 行の高さ（Height）：uniform はいつも 1。motion は、上の行から部品が変わったマスの割合（少しならす）が、最近の行の中で多いほど高く、少ないほど低い
+//   高さは 1−Range 〜 1+Range。行ができたときに決めて、あとから変えない。Cu：その行より上の行の高さの合計（行の上端の位置）。cumT：全部の行の高さの合計
+function rowHeight(s,t,row){ const c=s.c; s.Cu[t%s.RN]=s.cumT; let h=1;
+  if(c.height==='motion'&&t>0){ let n=0; for(let x=0;x<s.W;x++)if(row[x]!==s.src[x])n++;
+    s.ema=t===1?n/s.W:s.ema*0.6+n/s.W*0.4; const hs=s.hist; hs.push(s.ema); if(hs.length>240)hs.shift();
+    let lt=0,eq=0; for(const a of hs){ if(a<s.ema)lt++; else if(a===s.ema)eq++; } const q=hs.length>1?(lt+(eq-1)/2)/(hs.length-1):0.5; h=1-c.hrange+2*c.hrange*q; }
+  s.cumT+=h; }
 // 行 t（= S.T）を作る。行 0 は最初のテープ
-function step(s){ const {W,H,c,r}=s, t=s.T, o=(t%H)*W, row=s.A.subarray(o,o+W), rg=s.Rg.subarray(o,o+W); s.C.fill(0,o,o+W);
+function step(s){ const {W,c,r}=s, H=s.RN, t=s.T, o=(t%H)*W, row=s.A.subarray(o,o+W), rg=s.Rg.subarray(o,o+W); s.C.fill(0,o,o+W);
   if(t>0){ const p=((t-1)%H)*W; for(let x=0;x<W;x++)s.src[x]=s.A[p+x]; if(s.genAt!=null&&t>=s.genAt)switchGen(s,t,s.src); }
   const K=s.K, RS=s.RS; s.Gr[t%H]=s.G.i;
   if(RS)for(let x=0;x<W;x++)rg[x]=regionAt(s,t,x);
@@ -302,9 +311,10 @@ function step(s){ const {W,H,c,r}=s, t=s.T, o=(t%H)*W, row=s.A.subarray(o,o+W), 
     for(let x=0;x<W;x++){ const R=!RS?s.R:jr?RS[regionAt(s,Math.min(tmax,Math.max(tmin,t+d())),Math.min(W-1,Math.max(0,x+d())))]:RS[rg[x]];
       row[x]=nextPart(R,K,src[(x-1+W)%W],src[x],src[(x+1)%W],s.pp[x],t,x); }
     s.pp.set(src); } // 2 行前（weave が使う）
-  lineage(s,t,row);
+  lineage(s,t,row); rowHeight(s,t,row);
   if(c.emerge)emerge(s,t,row); else spellRow(s,t);
   s.T++; if(s.T%H===0)s.items=s.items.filter(it=>it.t>=s.T-H); }
+const filled=()=>S.cumT>=S.H; // 画面の高さ（H 行ぶん）が埋まったか
 
 // =====================================================================
 // 描画：マスはいつも部品の字形。字になったところは字の字形。画面は最後の H 行（Scroll で上へ流れる）
@@ -316,15 +326,23 @@ const cv=$('stage'), g=cv.getContext('2d'), ov=$('overlay'), og=ov.getContext('2
 const BIG_DIM=0.3; // Big のとき、部品の字の濃さ（大きな字を立たせる）
 function V(){ const spell=$('spell').value; return {mapov:$('mapov').checked&&$('split').value!=='none',sw:+$('sw').value,pad:+$('pad').value,spell,fade:+$('fade').value,tone:$('tone').checked,ink:$('ink').value,paper:$('paper').value,
   draw:$('draw').value,big:$('big').checked&&$('emerge').checked&&spell==='kanji'}; }
-const winTop=()=>Math.max(0,S.T-S.H); // 画面のいちばん上の行
+// 画面の中の行の位置（cp：1 マスの px）。新しい行から上へ、H 行ぶんの高さが埋まるところまで描く。いちばん上の行は、上が切れていることがある
+//   y(t)：行 t の上端の px、h(t)：行 t の高さの px（行の境目は高さの合計を丸めた位置なので、すき間も重なりもない）
+//   テープ（RN 行の輪）にあるのは行 lo〜T−1。それより上の行は、高さ 1 として位置を決める（いちばん上の行の親など、画面の外の位置だけに使う）
+function geo(cp){ const {T,H,RN,Cu}=S, lo=Math.max(0,T-RN), P=t=>Math.round((t>=T?S.cumT:t>=lo?Cu[t%RN]:Cu[lo%RN]-(lo-t))*cp), off=Math.max(0,P(T)-H*cp);
+  let top=Math.max(0,T-1); while(top>lo&&P(top)-off>0)top--;
+  return {cp,off,top,lo,y:t=>P(t)-off,h:t=>P(t+1)-P(t)}; }
+const winTop=()=>geo(CP).top; // 画面のいちばん上の行
 // 結果の領域（デスクトップは右側、スマホは画面の幅と高さの 75%）に収まるよう、1 マスの大きさを決める
 function layoutCanvas(){ const {W,H}=S; const mobile=innerWidth<=820; let bw,bh;
   if(mobile){ bw=innerWidth-28; bh=innerHeight*0.75; } else { const r=$('wrap').getBoundingClientRect(); bw=r.width; bh=r.height; }
   const css=Math.max(1,Math.min(bw/W,bh/H)); DPR=Math.min(2,window.devicePixelRatio||1);
   CP=Math.max(1,Math.floor(css*DPR)); bcv.width=W*CP; bcv.height=H*CP; for(const c of [cv,ov]){ c.width=W*CP; c.height=H*CP; c.style.width=(W*CP/DPR)+'px'; c.style.height=(H*CP/DPR)+'px'; } ovKey=''; }
-function spriteOf(strokes,w,h,color,mode,pad,lw,halo){ const c=document.createElement('canvas'); c.width=Math.max(1,Math.ceil(w)); c.height=Math.max(1,Math.ceil(h)); const x=c.getContext('2d');
+// vs：縦に伸ばす倍率（行の高さ）。字の形を高さ h/vs の枠で決めてから縦に vs 倍する。画の太さ（lw）は変えない
+function spriteOf(strokes,w,h,color,mode,pad,lw,halo,vs){ vs=vs||1; const c=document.createElement('canvas'); c.width=Math.max(1,Math.ceil(w)); c.height=Math.max(1,Math.ceil(h)); const x=c.getContext('2d'); h/=vs;
   let x0,y0,x1,y1; if(mode==='em'){ x0=0;y0=0;x1=1090;y1=1090; } else { x0=1e9;y0=1e9;x1=-1e9;y1=-1e9; for(const fl of strokes)for(let k=0;k<fl.length;k+=2){ x0=Math.min(x0,fl[k]);x1=Math.max(x1,fl[k]);y0=Math.min(y0,fl[k+1]);y1=Math.max(y1,fl[k+1]); } const m=Math.max(x1-x0,y1-y0)*0.3; if(x1-x0<m){ x0-=(m-(x1-x0))/2; x1=x0+m; } if(y1-y0<m){ y0-=(m-(y1-y0))/2; y1=y0+m; } }
   const bw=w-2*pad, bh=h-2*pad; let sx=bw/(x1-x0), sy=bh/(y1-y0), ox=pad, oy=pad; if(mode==='keep'){ const sc=Math.min(sx,sy); ox=pad+(bw-(x1-x0)*sc)/2; oy=pad+(bh-(y1-y0)*sc)/2; sx=sy=sc; }
+  sy*=vs; oy*=vs;
   const pt=new Path2D(); for(const fl of strokes){ pt.moveTo(ox+(fl[0]-x0)*sx,oy+(fl[1]-y0)*sy); for(let k=2;k<fl.length;k+=2)pt.lineTo(ox+(fl[k]-x0)*sx,oy+(fl[k+1]-y0)*sy); }
   x.lineCap='round'; x.lineJoin='round';
   if(halo){ x.strokeStyle=halo; x.lineWidth=lw*4; x.stroke(pt); } // 画のまわりだけ紙の色でふち取る（下の線や部品を、四角でなく画の形に抜く）
@@ -336,60 +354,67 @@ function makeSprites(v,cp){ const pad=cp*v.pad, lw=Math.max(1,cp*v.sw), fade=mix
         tone:P.states.map((st,j)=>mix(v.paper,v.ink,0.05+0.13*j/Math.max(1,P.states.length-1))),
         word:P.words.map(w=>{ const n=w.seq.length; return w.dir==='h'?spriteOf(w.strokes,n*cp,cp,v.ink,'em',pad,lw):spriteOf(w.strokes,cp,n*cp,v.ink,'em',pad,lw); })}); }
     return gc.get(i); };
-  return {gen,tok:(e,w)=>{ const k=e.key+'|'+w; if(!tc.has(k))tc.set(k,spriteOf(e.strokes,w*cp,cp,v.ink,e.em?'em':'fit',pad,lw)); return tc.get(k); },
+  // 高さ ph の行のマス（高さが 1 マスなら上のまま）。字の形はそのまま、縦に伸ばしてマスを埋める
+  const cell=(i,kind,k,ph)=>{ if(ph===cp)return gen(i)[kind][k]; const key=i+'|'+kind+'|'+k+'|'+ph;
+    if(!tc.has(key))tc.set(key,spriteOf(S.gens[i].P.states[k].strokes,cp,ph,kind==='ink'?v.ink:fade,'keep',pad,lw,null,ph/cp)); return tc.get(key); };
+  const word=(i,wi,ph)=>{ const w=S.gens[i].P.words[wi], n=w.seq.length, h0=w.dir==='h'?cp:n*cp; if(ph===h0)return gen(i).word[wi]; const key='W'+i+'|'+wi+'|'+ph;
+    if(!tc.has(key))tc.set(key,w.dir==='h'?spriteOf(w.strokes,n*cp,ph,v.ink,'em',pad,lw,null,ph/cp):spriteOf(w.strokes,cp,ph,v.ink,'em',pad,lw,null,ph/h0)); return tc.get(key); };
+  return {gen,cell,word,tok:(e,w,ph)=>{ ph=ph||cp; const k=e.key+'|'+w+'|'+ph; if(!tc.has(k))tc.set(k,spriteOf(e.strokes,w*cp,ph,v.ink,e.em?'em':'fit',pad,lw,null,ph/cp)); return tc.get(k); },
     big:(e,px)=>{ const k=e.key+'|B'+px; if(!tc.has(k))tc.set(k,spriteOf(e.strokes,px,px,v.ink,e.em?'em':'keep',px*0.06,lw,v.paper)); return tc.get(k); }}; }
 function sprites(v){ const key=[CP,v.ink,v.paper,v.pad,v.sw,v.fade].join('|'); if(!(SPR&&SPR.key===key&&SPR.S===S))SPR=Object.assign(makeSprites(v,CP),{key,S}); return SPR; }
-// 1 マス（x, y は画面のマス目）。sp はその行の世代のスプライト。cov：字になったマス。q：S.A などでの位置。tone：地の色も敷く
-function drawCell(ctx,cp,sp,v,x,y,s,cov,q,tone){ const off=S.P.off; if(off&&s===0)return; const k=s-off;
-  if(tone&&v.tone){ ctx.fillStyle=sp.tone[k]; ctx.fillRect(x*cp,y*cp,cp,cp); }
+// 1 マス（x はマス目、py・ph は行の上端と高さの px）。i はその行の世代。cov：字になったマス。q：S.A などでの位置。tone：地の色も敷く
+function drawCell(ctx,cp,sp,v,x,py,ph,i,s,cov,q,tone){ const off=S.P.off; if(off&&s===0)return; const k=s-off;
+  if(tone&&v.tone){ ctx.fillStyle=sp.gen(i).tone[k]; ctx.fillRect(x*cp,py,cp,ph); }
   if(v.big)cov=0; // Big：字になったマスにも部品を描く（字は生まれた行に大きく 1 つだけ）
   if(cov&&v.spell==='kanji')return;
   if(v.draw==='keizu'&&S.Pa[q])return; // keizu：受け継いだマスは線（drawLines）。新しく現れたマスだけ字
   let a=v.draw==='sink'?Math.max(0.08,1-S.Ag[q]/4):1; if(v.big)a*=BIG_DIM;
-  if(a<1)ctx.globalAlpha=a; ctx.drawImage((v.spell==='off'||cov)?sp.ink[k]:sp.fade[k],x*cp,y*cp); if(a<1)ctx.globalAlpha=1; }
+  if(a<1)ctx.globalAlpha=a; ctx.drawImage(sp.cell(i,(v.spell==='off'||cov)?'ink':'fade',k,ph),x*cp,py); if(a<1)ctx.globalAlpha=1; }
 // 系図の線（keizu）：行 t の受け継いだマスを、上の行の親の中心から自分の中心まで結ぶ。続いた行数ごとに太さ・濃さを変えて、まとめて描く。
 //   親が字として描かれている（新しく現れた）マスなら、線は字の下端から出す（字に重ならないように）
-function drawLines(ctx,cp,v,t,y){ const {W,H,A,Ag,Pa}=S, o=(t%H)*W, po=((t-1+H)%H)*W, off=S.P.off, gap=Math.max(0,0.5-v.pad)+0.03, B=[];
+function drawLines(ctx,cp,v,t,G){ const {W,RN,A,Ag,Pa}=S, o=(t%RN)*W, po=((t-1+RN)%RN)*W, off=S.P.off, B=[];
+  const yC=G.y(t)+G.h(t)/2, hP=G.h(t-1), yP=G.y(t-1)+hP/2, d=Math.max(1e-6,yC-yP), gap=(Math.max(0,0.5-v.pad)*hP+0.03*cp)/d;
   for(let x=0;x<W;x++){ const p=Pa[o+x]; if(!p||(off&&A[o+x]===0))continue; const px=x+p-2, n=Math.min(Ag[o+x],7), s0=Pa[po+px]?0:gap;
-    (B[n]=B[n]||[]).push(px+0.5+(x-px)*s0,y-0.5+s0,x+0.5,y+0.5); }
+    (B[n]=B[n]||[]).push((px+0.5)*cp+(x-px)*cp*s0,yP+d*s0,(x+0.5)*cp,yC); }
   ctx.save(); ctx.strokeStyle=v.ink; ctx.lineCap='round';
   B.forEach((L,n)=>{ if(!L)return; ctx.globalAlpha=Math.max(0.18,1-n/8); ctx.lineWidth=Math.max(1,cp*v.sw*(0.43+Math.max(0,1-n/6))); ctx.beginPath();
-    for(let i=0;i<L.length;i+=4){ ctx.moveTo(L[i]*cp,L[i+1]*cp); ctx.lineTo(L[i+2]*cp,L[i+3]*cp); } ctx.stroke(); });
+    for(let i=0;i<L.length;i+=4){ ctx.moveTo(L[i],L[i+1]); ctx.lineTo(L[i+2],L[i+3]); } ctx.stroke(); });
   ctx.restore(); }
 // 1 行：地の色 → 系図の線 → 部品の字（線が地の色に隠れず、字が線の上に来るように）
-function drawRow(ctx,cp,sp,v,t,top){ const {W,H,A,C}=S, o=(t%H)*W, y=t-top, gs=sp.gen(S.Gr[t%H]), off=S.P.off;
-  if(v.tone)for(let x=0;x<W;x++){ const s=A[o+x]; if(off&&s===0)continue; ctx.fillStyle=gs.tone[s-off]; ctx.fillRect(x*cp,y*cp,cp,cp); }
-  if(v.draw==='keizu')drawLines(ctx,cp,v,t,y);
-  for(let x=0;x<W;x++)drawCell(ctx,cp,gs,v,x,y,A[o+x],C[o+x],o+x,false); }
-// 字（items：t はいちばん下の行、y0 はいちばん上の行）
-function drawItem(ctx,cp,sp,v,it,top){
-  if(v.spell==='kanji'){ ctx.fillStyle=v.paper; ctx.fillRect(it.x*cp,(it.y0-top)*cp,it.w*cp,it.h*cp); ctx.drawImage(it.e?sp.tok(it.e,it.w):sp.gen(it.g).word[it.wi],it.x*cp,(it.y0-top)*cp); return; }
+function drawRow(ctx,cp,sp,v,t,G){ const {W,RN,A,C}=S, o=(t%RN)*W, py=G.y(t), ph=G.h(t), i=S.Gr[t%RN], off=S.P.off;
+  if(v.tone){ const gs=sp.gen(i); for(let x=0;x<W;x++){ const s=A[o+x]; if(off&&s===0)continue; ctx.fillStyle=gs.tone[s-off]; ctx.fillRect(x*cp,py,cp,ph); } }
+  if(v.draw==='keizu')drawLines(ctx,cp,v,t,G);
+  if(ph>0)for(let x=0;x<W;x++)drawCell(ctx,cp,sp,v,x,py,ph,i,A[o+x],C[o+x],o+x,false); }
+// 字（items：t はいちばん下の行、y0 はいちばん上の行）。行の高さに合わせて縦に伸ばす
+function drawItem(ctx,cp,sp,v,it,G){
+  if(v.spell==='kanji'){ const y=G.y(it.y0), ph=G.y(it.t)+G.h(it.t)-y; if(ph<=0)return; ctx.fillStyle=v.paper; ctx.fillRect(it.x*cp,y,it.w*cp,ph); ctx.drawImage(it.e?sp.tok(it.e,it.w,ph):sp.word(it.g,it.wi,ph),it.x*cp,y); return; }
   // ink / off：部品のまま。縦の字は下の行で字になったとわかるので、上の行を描き直す
-  for(let t=Math.max(it.y0,top);t<it.t;t++){ const q=(t%S.H)*S.W+it.x; ctx.fillStyle=v.paper; ctx.fillRect(it.x*cp,(t-top)*cp,cp,cp); drawCell(ctx,cp,sp.gen(S.Gr[t%S.H]),v,it.x,t-top,S.A[q],S.C[q],q,true); } }
+  for(let t=Math.max(it.y0,G.top);t<it.t;t++){ const q=(t%S.RN)*S.W+it.x, py=G.y(t), ph=G.h(t); ctx.fillStyle=v.paper; ctx.fillRect(it.x*cp,py,cp,ph); if(ph>0)drawCell(ctx,cp,sp,v,it.x,py,ph,S.Gr[t%S.RN],S.A[q],S.C[q],q,true); } }
 // 生まれた字を大きく（Big）：生まれた行に 1 つ。一辺は並んだ幅（縦の字は 2 行）× 段（1 段深いごとに 1.5 倍、最大 4 マス）。小さい字から先に描き、大きい字を上に
-function drawBig(ctx,cp,sp,v,top){ const list=[];
-  for(const it of S.items){ if(it.t<top)continue; if(!it.e){ drawItem(ctx,cp,sp,v,it,top); continue; } if(!it.birth)continue;
+function drawBig(ctx,cp,sp,v,G){ const list=[];
+  for(const it of S.items){ if(it.t<G.top)continue; if(!it.e){ drawItem(ctx,cp,sp,v,it,G); continue; } if(!it.birth)continue;
     const n=Math.min(4,Math.max(it.w,it.dir==='v'?2:1)*(1+0.5*((it.lv||1)-1))); list.push({it,n}); }
   list.sort((a,b)=>a.n-b.n);
-  for(const {it,n} of list){ const px=Math.round(n*cp), cx=(it.x+it.w/2)*cp, cy=(it.t-top+(it.dir==='v'?0:0.5))*cp; ctx.drawImage(sp.big(it.e,px),Math.round(cx-px/2),Math.round(cy-px/2)); } }
+  for(const {it,n} of list){ const px=Math.round(n*cp), cx=(it.x+it.w/2)*cp, cy=it.dir==='v'?G.y(it.t):G.y(it.t)+G.h(it.t)/2; ctx.drawImage(sp.big(it.e,px),Math.round(cx-px/2),Math.round(cy-px/2)); } }
 // 下の層：行 from から下（マス・系図の線。Spell が ink / off なら字のところの描き直しも）。上の層：字（Spell=kanji）。字は毎回上の層に描き直す（あとの行の線が字に重ならないように）
-function drawBase(ctx,cp,sp,v,from){ const top=winTop(), y0=from-top; ctx.fillStyle=v.paper; ctx.fillRect(0,y0*cp,S.W*cp,(S.H-y0)*cp);
-  for(let t=from;t<S.T;t++)drawRow(ctx,cp,sp,v,t,top); if(v.spell!=='kanji')for(const it of S.items)if(it.t>=from)drawItem(ctx,cp,sp,v,it,top); }
-function drawTop(ctx,cp,sp,v){ if(v.spell!=='kanji')return; const top=winTop(); if(v.big)drawBig(ctx,cp,sp,v,top); else for(const it of S.items)if(it.t>=top)drawItem(ctx,cp,sp,v,it,top); }
-function drawWindow(ctx,cp,sp,v){ drawBase(ctx,cp,sp,v,winTop()); drawTop(ctx,cp,sp,v); }
-function compose(v,sp){ g.drawImage(bcv,0,0); drawTop(g,CP,sp,v); }
-function drawAll(){ const v=V(), sp=(layoutCanvas(),sprites(v)); drawBase(bg,CP,sp,v,winTop()); compose(v,sp); drawOverlay(v); status(); }
-// 行 oldT から S.T の手前までを描き足す。画面が埋まったあとは、下の層の絵を上へずらしてから下に足す
-function paint(oldT){ const v=V(), sp=sprites(v), H=S.H, top=winTop(), k=top-Math.max(0,oldT-H);
-  if(k>=H)drawBase(bg,CP,sp,v,top); else { if(k>0)bg.drawImage(bcv,0,-k*CP); drawBase(bg,CP,sp,v,oldT); }
-  compose(v,sp); drawOverlay(v); }
+function drawBase(ctx,cp,sp,v,from,G){ const y0=G.y(from); ctx.fillStyle=v.paper; ctx.fillRect(0,y0,S.W*cp,S.H*cp-y0);
+  for(let t=from;t<S.T;t++)drawRow(ctx,cp,sp,v,t,G); if(v.spell!=='kanji')for(const it of S.items)if(it.t>=from)drawItem(ctx,cp,sp,v,it,G); }
+function drawTop(ctx,cp,sp,v,G){ if(v.spell!=='kanji')return; if(v.big)drawBig(ctx,cp,sp,v,G); else for(const it of S.items)if(it.t>=G.top)drawItem(ctx,cp,sp,v,it,G); }
+function drawWindow(ctx,cp,sp,v){ const G=geo(cp); drawBase(ctx,cp,sp,v,G.top,G); drawTop(ctx,cp,sp,v,G); }
+function compose(v,sp,G){ g.drawImage(bcv,0,0); drawTop(g,CP,sp,v,G); }
+function drawAll(){ const v=V(), sp=(layoutCanvas(),sprites(v)), G=geo(CP); drawBase(bg,CP,sp,v,G.top,G); S.pOff=G.off; compose(v,sp,G); drawOverlay(v,G); status(); }
+// 行 oldT から S.T の手前までを描き足す。画面が埋まったあとは、下の層の絵を、増えた行の高さぶん上へずらしてから下に足す
+function paint(oldT){ const v=V(), sp=sprites(v), G=geo(CP), k=S.pOff==null?Infinity:G.off-S.pOff;
+  if(k>=bcv.height)drawBase(bg,CP,sp,v,G.top,G); else { if(k>0)bg.drawImage(bcv,0,-k); drawBase(bg,CP,sp,v,Math.max(oldT,G.top),G); }
+  S.pOff=G.off; compose(v,sp,G); drawOverlay(v,G); }
 // Map の表示（別のキャンバスに重ねる。PNG には入らない）：領域の境目（赤い線）と、部品の名前・ルール。領域ごとに、いちばん上の行の左端に置く
-function drawOverlay(v){ const top=winTop(), key=top+':'+S.T+':'+v.mapov; if(key===ovKey)return; ovKey=key; og.clearRect(0,0,ov.width,ov.height); if(v.mapov&&S.RS)drawMap(og,CP,top); }
-function drawMap(ctx,cp,top){ const {W,H,Rg}=S, rows=Math.min(H,S.T-top), GR=1<<20, m=(y,x)=>S.Gr[(top+y)%H]*GR+Rg[((top+y)%H)*W+x]; // 領域は世代ごとに番号が違うので、世代と組にして比べる ctx.save(); ctx.strokeStyle='#dc281e'; ctx.lineWidth=Math.max(1.5,cp*0.08); ctx.beginPath();
-  for(let y=0;y<rows;y++)for(let x=0;x<W;x++){ const a=m(y,x); if(x<W-1&&m(y,x+1)!==a){ ctx.moveTo((x+1)*cp,y*cp); ctx.lineTo((x+1)*cp,(y+1)*cp); } if(y<rows-1&&m(y+1,x)!==a){ ctx.moveTo(x*cp,(y+1)*cp); ctx.lineTo((x+1)*cp,(y+1)*cp); } } ctx.stroke();
+function drawOverlay(v,G){ G=G||geo(CP); const key=G.top+':'+S.T+':'+v.mapov+':'+G.off; if(key===ovKey)return; ovKey=key; og.clearRect(0,0,ov.width,ov.height); if(v.mapov&&S.RS)drawMap(og,CP,G); }
+function drawMap(ctx,cp,G){ const {W,RN,Rg}=S, GR=1<<20, m=(t,x)=>S.Gr[t%RN]*GR+Rg[(t%RN)*W+x]; // 領域は世代ごとに番号が違うので、世代と組にして比べる
+  ctx.save(); ctx.strokeStyle='#dc281e'; ctx.lineWidth=Math.max(1.5,cp*0.08); ctx.beginPath();
+  for(let t=G.top;t<S.T;t++){ const y=G.y(t), h=G.h(t); for(let x=0;x<W;x++){ const a=m(t,x); if(x<W-1&&m(t,x+1)!==a){ ctx.moveTo((x+1)*cp,y); ctx.lineTo((x+1)*cp,y+h); } if(t<S.T-1&&m(t+1,x)!==a){ ctx.moveTo(x*cp,y+h); ctx.lineTo((x+1)*cp,y+h); } } } ctx.stroke();
   const fs=Math.max(11*DPR,cp*0.62), seen=new Set(); ctx.font=fs+'px "Hiragino Mincho ProN","Yu Mincho",serif'; ctx.textBaseline='top';
-  for(let y=0;y<rows;y++)for(let x=0;x<W;x++){ const a=m(y,x); if(seen.has(a)||(x>0&&m(y,x-1)===a)||(y>0&&m(y-1,x)===a))continue; seen.add(a);
-    const G=S.gens[Math.floor(a/GR)], rid=a%GR, t=G.regionName(rid)+' '+G.RS[rid].type, px=x*cp+3*DPR, py=y*cp+3*DPR, tw=ctx.measureText(t).width; ctx.fillStyle='rgba(255,255,255,0.88)'; ctx.fillRect(px-2*DPR,py-2*DPR,tw+4*DPR,fs+4*DPR); ctx.fillStyle='#dc281e'; ctx.fillText(t,px,py); }
+  for(let t=G.top;t<S.T;t++)for(let x=0;x<W;x++){ const a=m(t,x); if(seen.has(a)||(x>0&&m(t,x-1)===a)||(t>G.top&&m(t-1,x)===a))continue; seen.add(a);
+    const Gn=S.gens[Math.floor(a/GR)], rid=a%GR, s=Gn.regionName(rid)+' '+Gn.RS[rid].type, px=x*cp+3*DPR, py=Math.max(0,G.y(t))+3*DPR, tw=ctx.measureText(s).width; ctx.fillStyle='rgba(255,255,255,0.88)'; ctx.fillRect(px-2*DPR,py-2*DPR,tw+4*DPR,fs+4*DPR); ctx.fillStyle='#dc281e'; ctx.fillText(s,px,py); }
   ctx.restore(); }
 // PNG：いま画面にある H 行を、Cell size の大きさで描き直して書き出す（まだ H 行に満たなければ H 行まで伸ばしてから。大きすぎるときは縮める）。
 //   下に余白を足し、出典の案内を 1 行入れる（ouhen の動画と同じ）
@@ -402,7 +427,7 @@ function pngSize(W,H){ let cp=Math.max(4,+$('pngcell').value|0); while(cp>4&&(W*
   const Wp=W*cp, Hp=H*cp, m=Math.max(18,Math.round(Wp*0.028)); return {cp,Wp,Hp,m}; }
 function pngReadout(){ const W=+$('w').value, H=Math.round(W*+$('aspect').value), {Wp,Hp,m}=pngSize(W,H), t=Wp+' × '+(Hp+m)+' px';
   $('pngsizev').textContent='→ '+t; $('pngbtn').title='いま画面にある '+H+' 行を '+t+' で書き出す'; }
-function exportPNG(){ if(S.T<S.H)advance(S.H-S.T);
+function exportPNG(){ if(!filled()){ const old=S.T; while(!filled())step(S); paint(old); legend(); status(); }
   const v=V(), {cp,Wp,Hp,m}=pngSize(S.W,S.H); const c=document.createElement('canvas'); c.width=Wp; c.height=Hp+m; const ctx=c.getContext('2d');
   ctx.fillStyle=v.paper; ctx.fillRect(0,0,c.width,c.height); drawWindow(ctx,cp,makeSprites(v,cp),v);
   const size=Math.max(9,Math.min(Wp*0.0105*1.6,m*0.5)); ctx.font=size+'px Mono, ui-monospace, Menlo, monospace'; ctx.fillStyle=creditColor(v.paper); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(CREDIT,Wp/2,Hp+m*0.5);
@@ -414,15 +439,14 @@ let lastT=null, acc=0, lastLegend=0;
 function setPlaying(p){ playing=p; acc=0; $('growbtn').textContent=p?'❚❚ Stop':'▶ Grow'; status(); }
 function advance(n){ const old=S.T; for(let i=0;i<n;i++)step(S); paint(old); legend(); status(); }
 function restart(){ compute(); drawAll(); setPlaying(true); }
-function refill(){ compute(); while(S.T<S.H)step(S); drawAll(); legend(); } // 計算に関わる設定を変えたとき：すぐ H 行まで伸ばして見せる（再生中ならそのまま続ける）
+function refill(){ compute(); while(!filled())step(S); drawAll(); legend(); } // 計算に関わる設定を変えたとき：すぐ H 行まで伸ばして見せる（再生中ならそのまま続ける）
 // 速さ：画面が埋まるまで（行 H まで）は約 1.5 秒で埋まる速さ、そのあとは Speed（行/秒）
 const FILL_SEC=1.5;
-function loop(ts){ if(playing&&S){ const dt=lastT===null?0:Math.min(0.1,(ts-lastT)/1000), filling=S.T<S.H, scroll=$('scroll').checked, sp=+$('speed').value;
+function loop(ts){ if(playing&&S){ const dt=lastT===null?0:Math.min(0.1,(ts-lastT)/1000), filling=!filled(), scroll=$('scroll').checked, sp=+$('speed').value;
     acc+=dt*(filling?Math.max(sp,S.H/FILL_SEC):sp); let n=Math.floor(acc);
-    if(n>0){ acc-=n; if(filling||!scroll)n=Math.min(n,S.H-S.T);
-      if(n>0){ const old=S.T; for(let i=0;i<n;i++)step(S); paint(old); }
-      if(filling&&S.T>=S.H)acc=0; // 埋まったところで Speed に切り替える（速いぶんの端数を持ち越さない）
-      if(!scroll&&S.T>=S.H)setPlaying(false); status(); if(ts-lastLegend>250||!playing){ lastLegend=ts; legend(); } } }
+    if(n>0){ acc-=n; const old=S.T; for(let i=0;i<n;i++){ if((filling||!scroll)&&filled())break; step(S); } if(S.T>old)paint(old);
+      if(filling&&filled())acc=0; // 埋まったところで Speed に切り替える（速いぶんの端数を持ち越さない）
+      if(!scroll&&filled())setPlaying(false); status(); if(ts-lastLegend>250||!playing){ lastLegend=ts; legend(); } } }
   lastT=ts; requestAnimationFrame(loop); }
 
 // =====================================================================
@@ -464,9 +488,10 @@ function readouts(){ pngReadout(); const sp=$('split').value; $('mapopts').style
   $('pcodel').style.display=$('pcoderand').style.display=sp==='ids'?'none':''; // ids の部品ごとのルールは Map の欄の ⚄ で
   $('prulel').style.display=(sp==='ids'||(sp!=='none'&&$('types').value==='mixed'))?'none':''; // Rule の種類を使うのは none と、Types=same の bands / grid / columns だけ
   $('lifel').style.display=$('gensl').style.display=$('bigl').style.display=$('emerge').checked?'':'none';
-  for(const [k,d] of [['band',0],['ncols',0],['blend',0],['life',0],['w',0],['density',2],['speed',0],['sw',3],['pad',2],['fade',2]])$(k+'v').textContent=(+$(k).value).toFixed(d); }
+  $('hrangel').style.display=$('height').value==='motion'?'':'none';
+  for(const [k,d] of [['hrange',2],['band',0],['ncols',0],['blend',0],['life',0],['w',0],['density',2],['speed',0],['sw',3],['pad',2],['fade',2]])$(k+'v').textContent=(+$(k).value).toFixed(d); }
 // 計算に関わる設定：作り直して H 行まで描く。見た目だけの設定：描き直すだけ
-['band','ncols','irregular','types','split','blend','pcode','blank','emerge','life','gens','w','aspect','init','density','seed'].forEach(k=>{ $(k).oninput=readouts; $(k).onchange=()=>{ readouts(); refill(); }; });
+['band','ncols','irregular','types','split','blend','pcode','blank','emerge','life','gens','w','aspect','init','density','seed','height','hrange'].forEach(k=>{ $(k).oninput=readouts; $(k).onchange=()=>{ readouts(); refill(); }; });
 ['sw','pad','spell','fade','tone','ink','paper','mapov','draw','big'].forEach(k=>{ $(k).oninput=()=>{ readouts(); if(S)drawAll(); }; $(k).onchange=$(k).oninput; });
 $('speed').oninput=readouts; $('pngcell').oninput=pngReadout; $('scroll').onchange=readouts;
 $('prule').onchange=()=>{ if($('split').value==='none')$('pcode').value=''; restart(); }; // ルールの種類が変わると番号の意味も変わるので、字から決め直す
@@ -478,7 +503,7 @@ $('randk').onclick=()=>{ const o=DATA.order, pick=a=>a[Math.floor(Math.random()*
 $('pcoderand').onclick=()=>{ $('pcode').value=randomCode($('split').value==='none'?$('prule').value:'seed'); restart(); };
 $('resetbtn').onclick=()=>{ $('seed').value=Math.floor(Math.random()*999999); restart(); };
 $('restartbtn').onclick=restart;
-$('growbtn').onclick=()=>{ if(!S)return; if(playing)setPlaying(false); else if(!$('scroll').checked&&S.T>=S.H)restart(); else setPlaying(true); };
+$('growbtn').onclick=()=>{ if(!S)return; if(playing)setPlaying(false); else if(!$('scroll').checked&&filled())restart(); else setPlaying(true); };
 $('pngbtn').onclick=()=>{ if(S)exportPNG(); };
 document.addEventListener('keydown',e=>{ if(['INPUT','SELECT'].includes(e.target.tagName)||e.metaKey||e.ctrlKey||e.altKey)return; if(e.code==='Space'){ e.preventDefault(); $('growbtn').click(); } });
 let settingsOpen=true; $('settoggle').onclick=()=>{ settingsOpen=!settingsOpen; $('settings').style.display=settingsOpen?'':'none'; $('settoggle').classList.toggle('on',!settingsOpen); if(S)drawAll(); };
