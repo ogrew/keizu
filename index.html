@@ -84,6 +84,7 @@ footer a{color:var(--mute)}
   <div class="row"><span class="cat">Emerge</span>
    <label title="並んだ部品が辞書の字の組み立てどおりになったら、その字が生まれる（さらに大きな字の部品にもなる）。OFF なら、入力の字の形に揃ったところを重ねて描くだけ"><input id="emerge" type="checkbox"> Emerge</label>
    <label id="lifel" title="字が生きている行数。過ぎると 1 段ほどけて、子の字・部品に戻る">Life <input id="life" type="range" min="1" max="64" step="1" value="12"><b id="lifev">12</b></label>
+   <label id="bigl" title="生まれた字を、生まれた行に 1 つ大きく描く（並んだ幅を一辺とする正方形。字を部品に持つ字ほど大きい）。部品は薄くする。Spell=kanji のときだけ"><input id="big" type="checkbox"> Big</label>
    <label id="gensl" title="世代交代：部品の帯をひと回りしたら、その世代でいちばん多く生まれた字の上位 2 つを次の世代の親にする（部品を引き継いで、また帯をめぐる）"><input id="gens" type="checkbox" checked> Generations</label>
    <span class="hint">横に並ぶ（2〜3 個）か、上の行の部品の下に来る（上下・囲み）と字になる。字は計算には手を出さず、部品がそのマスに残っている間だけ生きる</span>
   </div>
@@ -98,6 +99,7 @@ footer a{color:var(--mute)}
    <label title="Grow の速さ（行/秒）。画面が埋まるまで（最初の H 行）は速く伸ばす">Speed <input id="speed" type="range" min="1" max="12" step="1" value="6"><b id="speedv">6</b></label>
   </div>
   <div class="row"><span class="cat">Glyph</span>
+   <label title="マスの描き方。glyph：部品の字のまま／sink：真上から同じ部品が続いたマスほど薄く（地が沈み、動く模様が浮く）／keizu：上の行から同じ部品を受け継いだマスを、親と線でつなぐ（系図の線）。新しく現れたマスだけ字。線は長く続いたほど細く薄く、新しく分かれた枝ほど太く濃い">Draw <select id="draw"><option value="glyph" selected>glyph（部品の字）</option><option value="sink">sink（続いた部品を沈める）</option><option value="keizu">keizu（系図の線）</option></select></label>
    <label>Stroke <input id="sw" type="range" min="0.03" max="0.16" step="0.005" value="0.07"><b id="swv">0.070</b></label>
    <label>Pad <input id="pad" type="range" min="0" max="0.3" step="0.01" value="0.08"><b id="padv">0.08</b></label>
    <label title="並んだ部品が字の形どおりになったところ（⿰ は横、⿱ は上の行→下の行）を字として描く">Spell <select id="spell"><option value="kanji" selected>kanji</option><option value="ink">ink（部品のまま濃く）</option><option value="off">off</option></select></label>
