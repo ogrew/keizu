@@ -64,7 +64,7 @@ footer a{color:var(--mute)}
    <span id="kinfo" class="hint"></span>
   </div>
   <div class="row"><span class="cat">Rule</span>
-   <label id="prulel" title="ルールの種類。Split=none と、Types=same の grid / bands / columns で使う（Split=ids では部品ごとに Map の欄で決めるので出さない）">Rule <select id="prule"><option value="sum" selected>sum（ID の合計で引く表）</option><option value="table">table（3 マスの並びごとの表）</option><option value="cyclic">cyclic（隣が次の部品なら進む）</option><option value="bond">bond（字になる相手に寄る）</option></select></label>
+   <label id="prulel" title="ルールの種類。Split=none と、Types=same の grid / bands / columns で使う（Split=ids では部品ごとに Map の欄で決めるので出さない）">Rule <select id="prule"><option value="sum" selected>sum（ID の合計で引く表）</option><option value="table">table（3 マスの並びごとの表）</option><option value="excite">excite（興奮が波になって広がる）</option><option value="weave">weave（斜めの糸が交わる）</option><option value="cyclic">cyclic（隣が次の部品なら進む）</option><option value="bond">bond（字になる相手に寄る）</option></select></label>
    <label id="pcodel" title="Split=none：ルールの番号（sum では表そのもの、table / bond では表を作る種）。bands / grid / columns：ブロックのルールをまとめて引き直す種。空欄なら字から決める。Split=ids では使わない（部品ごとのルールは Map の欄）">Rule # <input id="pcode" type="text" value="" placeholder="auto" style="width:120px;font-family:Mono,ui-monospace,monospace"></label>
    <button id="pcoderand" title="ルールを引き直す">⚄ Rule</button>
    <label title="部品に加えて「空」の状態を入れる（何も描かないマス＝余白ができる）"><input id="blank" type="checkbox"> Blank</label>
@@ -76,7 +76,7 @@ footer a{color:var(--mute)}
     <label id="bandl" title="1 本の帯（同じルールが続く行数）の長さ。Irregular なら 0.35〜1.65 倍のランダムな長さ">Band <input id="band" type="range" min="20" max="180" step="10" value="80"><b id="bandv">80</b></label>
     <label id="ncolsl" title="空間（横）を割る列の数">Columns <input id="ncols" type="range" min="1" max="8" step="1" value="3"><b id="ncolsv">3</b></label>
     <label title="帯の長さ（と列の幅）を乱数でばらつかせる。grid では帯ごとに列の位置も変わる"><input id="irregular" type="checkbox" checked> Irregular</label>
-    <label id="typesl" title="帯（ブロック）ごとのルールの種類。same：すべて Rule の種類／mixed：sum・table・cyclic・bond から引く">Types <select id="types"><option value="same" selected>same</option><option value="mixed">mixed</option></select></label>
+    <label id="typesl" title="帯（ブロック）ごとのルールの種類。same：すべて Rule の種類／mixed：sum・table・excite・weave から引く（cyclic・bond は後回し）">Types <select id="types"><option value="same" selected>same</option><option value="mixed">mixed</option></select></label>
     <label title="境目のぼかし（マス）。0 ならきっぱり切り替える">Blend <input id="blend" type="range" min="0" max="8" step="1" value="0"><b id="blendv">0</b></label>
     <label title="帯（ブロック）の境目の赤い線と、部品・ルールの名前を結果に重ねる（PNG には入らない）"><input id="mapov" type="checkbox"> Show borders</label>
     <div id="regions" style="display:flex;flex-direction:column;gap:6px;width:100%"></div></span>

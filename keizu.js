@@ -97,17 +97,23 @@ function makeRule(type,code,P,salt){ const K=P.K, R={type}, n=3*(K-1)+1, BK=BigI
   if(type==='table'||type==='bond'){ const seed=code===''?autoCode(salt,type):/^[0-9]+$/.test(code)?Number(code)>>>0:autoCode(code,'#'); R.code=String(seed); // 見えている番号を入れると同じ表になる
     const r=rng(seed); if(type==='table')R.full=lambdaTable(K*K*K,K,r); else R.table=lambdaTable(n,K,r); }
   if(type==='cyclic')R.code='—';
+  // excite / weave：Rule # は種。部品の並び（どの部品が 1 番目、2 番目…か）を種から決める。0（地・空）はいつも 0 番目
+  if(type==='excite'||type==='weave'){ const seed=code===''?autoCode(salt,type):/^[0-9]+$/.test(code)?Number(code)>>>0:autoCode(code,'#'); R.code=String(seed);
+    const r=rng(seed), perm=Array.from({length:K-1},(_,i)=>i+1); for(let i=perm.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [perm[i],perm[j]]=[perm[j],perm[i]]; }
+    R.cyc=Uint8Array.from([0,...perm]); R.ph=new Uint8Array(K); R.cyc.forEach((st,i)=>{ R.ph[st]=i; });
+    R.p=type==='excite'?0.001+0.006*r():0.003+0.012*r(); R.salt=seed; } // まれに自分から興奮する（excite）／糸が生まれる（weave）割合
   if(type==='bond'){ R.right=new Int16Array(K).fill(-1); R.left=new Int16Array(K).fill(-1); R.below=new Int16Array(K).fill(-1);
     for(const w of P.words)for(let i=0;i+1<w.seq.length;i++){ const a=w.seq[i], b2=w.seq[i+1]; if(w.dir==='h'){ R.right[a]=b2; R.left[b2]=a; } else R.below[a]=b2; } }
   return R; }
-const RULE_TYPES=['sum','table','cyclic','bond'];
+const RULE_TYPES=['sum','table','excite','weave','cyclic','bond'];
+const RULE_LATE=['cyclic','bond']; // 種類も引くとき、後回しにする種類（cyclic は部品が 5 つ以上だと止まり、bond は縞で固まりやすい）
 // 試し走り：幅 64 のテープを 96 行走らせ、後半 48 行を見る。横 3 マス・縦 3 行の並びのエントロピー（上限で割った 0〜1）の小さいほうで、
 //   止まった（行の変化が 2% 未満）、単純すぎる（0.2 未満：市松や 2 行周期の縞）、カオス（0.72 超）を外す。
 //   外れたら種を変えて引き直す（GOOD_TRIES 回まで。見つからなければいちばん近いもの）
 const TRY_W=64, TRY_T=96, TRY_L=3, GOOD_TRIES=60;
-function ruleClass(R,K,seed){ if(K<2)return {ok:false,score:9}; const W=TRY_W, r=rng(seed); let row=new Uint8Array(W); for(let x=0;x<W;x++)row[x]=Math.floor(r()*K);
+function ruleClass(R,K,seed){ if(K<2)return {ok:false,score:9}; const W=TRY_W, r=rng(seed); let row=new Uint8Array(W), pp=new Uint8Array(W); for(let x=0;x<W;x++)row[x]=Math.floor(r()*K);
   const f=[]; let act=0;
-  for(let t=1;t<=TRY_T;t++){ const nr=new Uint8Array(W); for(let x=0;x<W;x++)nr[x]=nextPart(R,K,row[(x-1+W)%W],row[x],row[(x+1)%W]); if(t>TRY_T/2){ if(f.length)for(let x=0;x<W;x++)if(nr[x]!==row[x])act++; f.push(nr); } row=nr; }
+  for(let t=1;t<=TRY_T;t++){ const nr=new Uint8Array(W); for(let x=0;x<W;x++)nr[x]=nextPart(R,K,row[(x-1+W)%W],row[x],row[(x+1)%W],pp[x],t,x); if(t>TRY_T/2){ if(f.length)for(let x=0;x<W;x++)if(nr[x]!==row[x])act++; f.push(nr); } pp=row; row=nr; }
   const Hn=f.length, cs=new Map(), ct=new Map();
   for(let y=0;y<Hn;y++)for(let x=0;x<W;x++){ let a=0; for(let i=0;i<TRY_L;i++)a=a*K+f[y][(x+i)%W]; cs.set(a,(cs.get(a)||0)+1);
     if(y+TRY_L<=Hn){ let b=0; for(let i=0;i<TRY_L;i++)b=b*K+f[y+i][x]; ct.set(b,(ct.get(b)||0)+1); } }
@@ -125,10 +131,20 @@ function goodRule(type,P,salt,want){ let best=null;
     if(m.ok&&dv===0){ R.ok=R.hit=true; return R; } const sc=m.ok?dv:10+m.score; if(!best||sc<best.sc)best={R,sc,ok:m.ok}; }
   best.R.ok=best.ok; best.R.hit=false; return best.R; }
 // 種類も引く：4 種を salt で並べ替えて、順に goodRule。どれも見つからなければ最初の種類のいちばん近いもの
-function autoRule(P,salt,want){ const r=rng(autoCode(salt,'type')), order=RULE_TYPES.slice(); for(let i=order.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
+function autoRule(P,salt,want){ const r=rng(autoCode(salt,'type')), order=RULE_TYPES.filter(t=>!RULE_LATE.includes(t)); for(let i=order.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; } order.push(...RULE_LATE);
   let first=null, okOne=null; for(const t of order){ const R=goodRule(t,P,salt,want); if(R.hit)return R; if(R.ok&&!okOne)okOne=R; first=first||R; } return okOne||first; }
-// 次の部品（L・C・Rr は上の行の左・自分・右）
-function nextPart(R,K,L,C,Rr){ switch(R.type){
+// 行 t・列 x・種 k から決まる 0〜1 の数（excite の「自分から興奮する」に使う。同じ種なら同じ絵になる）
+function hash01(t,x,k){ let h=(Math.imul(t,374761393)+Math.imul(x,668265263)+Math.imul(k,2246822519))>>>0; h=Math.imul(h^(h>>>13),1274126177)>>>0; return ((h^(h>>>16))>>>0)/4294967296; }
+// 次の部品（L・C・Rr は上の行の左・自分・右、pp は 2 行前の自分、t・x は行と列）
+function nextPart(R,K,L,C,Rr,pp,t,x){ switch(R.type){
+  case 'excite': { // 休み（0）→ 興奮（1 番目）→ 疲れ（2 番目…）→ 休み。休みは、左か右が興奮しているか、まれに自分から興奮する
+    const ph=R.ph[C]; if(ph)return R.cyc[(ph+1)%K]; return (R.ph[L]===1||R.ph[Rr]===1||hash01(t,x,R.salt)<R.p)?R.cyc[1]:C; }
+  case 'weave': { // 部品は、並びの奇数番目が右へ、偶数番目が左へ 1 マスずつ進む糸。すれ違うときは通り抜け、同じマスで正面からぶつかると消える。まれに糸が生まれる
+    //   部品が 1 つだけ（K=2）のときは向きを分けられないので、左＋右−2 行前の自分（2 で割った余り）
+    if(K<3)return R.cyc[(R.ph[L]+R.ph[Rr]+R.ph[pp])&1];
+    const pl=R.ph[L], pr=R.ph[Rr], rm=pl&1?L:0, lm=pr&&!(pr&1)?Rr:0;
+    if(rm&&lm)return 0; if(rm||lm)return rm||lm;
+    return hash01(t,x,R.salt)<R.p?R.cyc[1+Math.floor(hash01(t,x,R.salt+1)*(K-1))]:0; }
   case 'sum': return R.table[L+C+Rr];
   case 'table': return R.full[(L*K+C)*K+Rr];
   case 'cyclic': { const n=(C+1)%K; return (L===n||Rr===n)?n:C; }
@@ -210,7 +226,7 @@ function compute(){ const c=cfg(); let chars=charsIn(); if(!chars.length)chars=[
   const r=s.r=rng(autoCode(chars.join(''),'i')+c.seed*7919+1);
   s.other=()=>s.K>1?1+Math.floor(r()*(s.K-1)):0; // 0 以外の状態を 1 つ（部品が 1 種類しかない字＝林・多 など で Blank なしなら 0 しかない）
   s.seedCell=()=>!c.blank?Math.floor(r()*s.K):(r()<Math.max(c.density,0.2)?s.other():0); // まき直しの 1 マス（Blank ありなら空の地に部品をまく）
-  s.A=new Uint8Array(W*H); s.C=new Uint8Array(W*H); s.Ag=new Uint8Array(W*H); s.Pa=new Uint8Array(W*H); s.Rg=new Int32Array(W*H); s.Gr=new Int32Array(H); s.src=new Uint8Array(W); s.T=0; s.items=[]; s.births=0;
+  s.A=new Uint8Array(W*H); s.pp=new Uint8Array(W); s.C=new Uint8Array(W*H); s.Ag=new Uint8Array(W*H); s.Pa=new Uint8Array(W*H); s.Rg=new Int32Array(W*H); s.Gr=new Int32Array(H); s.src=new Uint8Array(W); s.T=0; s.items=[]; s.births=0;
   s.tok=[]; s.prevU=[]; s.nid=0; s.born=new Map(); s.gens=[];
   setupGen(s,chars,0);
   S=s; step(s); ruleInfo(); regionsUI(); legend(); info(); }
@@ -259,7 +275,7 @@ function switchGen(s,t,src){ const old=s.P, next=nextParents(s);
   if(!next){ s.genAt=null; s.G.ep0=s.ep?s.ep.length:0; s.G.born=new Map(); if(s.c.split==='none')s.genAt=t+Math.round(s.c.band*Math.max(3,s.K-old.off)); return; }
   setupGen(s,next,t); const P=s.P, idx=new Map(P.states.map((st,i)=>[st.name,i+P.off]));
   for(let x=0;x<s.W;x++){ const v=src[x]; if(old.off&&v===0)continue; const st=old.states[v-old.off], m=st&&idx.get(st.name); src[x]=m!=null?m:s.other(); }
-  s.tok=[]; if(typeof regionsUI==='function'){ ruleInfo(); regionsUI(); info(); } }
+  s.pp.fill(0); s.tok=[]; if(typeof regionsUI==='function'){ ruleInfo(); regionsUI(); info(); } }
 // 受け継ぎ（Draw の sink / keizu で使う。計算には手を出さない）：行 t の各マスについて
 //   Pa：上の行のどのマスから同じ部品を受け継いだか（0 なし＝新しく現れた、1 左上、2 真上、3 右上）。真上を先に見て、左右どちらもなら行と列で交互に。端は折り返さない
 //   Ag：真上から同じ部品が何行続いているか（斜めに受け継いだら 0 から。動いている模様ほど若い）
@@ -284,7 +300,8 @@ function step(s){ const {W,H,c,r}=s, t=s.T, o=(t%H)*W, row=s.A.subarray(o,o+W), 
     const jr=RS&&c.blend>0?rng(autoCode(s.chars.join('')+'|'+t,'b')+c.seed):null, d=()=>Math.round((jr()*2-1)*c.blend);
     const tmin=s.G.t0, tmax=s.genAt!=null?s.genAt-1:Infinity; // ぼかしで読む行は、この世代の中だけ
     for(let x=0;x<W;x++){ const R=!RS?s.R:jr?RS[regionAt(s,Math.min(tmax,Math.max(tmin,t+d())),Math.min(W-1,Math.max(0,x+d())))]:RS[rg[x]];
-      row[x]=nextPart(R,K,src[(x-1+W)%W],src[x],src[(x+1)%W]); } }
+      row[x]=nextPart(R,K,src[(x-1+W)%W],src[x],src[(x+1)%W],s.pp[x],t,x); }
+    s.pp.set(src); } // 2 行前（weave が使う）
   lineage(s,t,row);
   if(c.emerge)emerge(s,t,row); else spellRow(s,t);
   s.T++; if(s.T%H===0)s.items=s.items.filter(it=>it.t>=s.T-H); }
@@ -412,7 +429,9 @@ function loop(ts){ if(playing&&S){ const dt=lastT===null?0:Math.min(0.1,(ts-last
 // 表示・UI
 // =====================================================================
 const RULE_HINT={sum:'左・自分・右の ID の合計で、次の部品を表から引く（Rule # が表そのもの：K 進数の各桁）',table:'左・自分・右の並び（K³ 通り）ごとに次の部品を決めた表（Rule # はその種）',
-  cyclic:'部品を輪にする（入力順）。左か右に「輪の次の部品」があれば進む',bond:'左の部品の「右に来る相手」、右の部品の「左に来る相手」に寄る。無ければ上の部品の「下に来る相手」、それも無ければ表（Rule # はその種）'};
+  cyclic:'部品を輪にする（入力順）。左か右に「輪の次の部品」があれば進む',
+  excite:'休み → 興奮 → 疲れ → 休み と回る。休みは、隣が興奮しているか、まれに自分から興奮する。山形の波が広がる（Rule # は種：部品の並びと、自分から興奮する割合）',
+  weave:'部品が糸になって斜めに進む（並びの奇数番目は右へ、偶数番目は左へ）。すれ違うと通り抜け、正面からぶつかると消え、まれに生まれる。斜めの糸が交わって織物のようになる（Rule # は種：部品の並びと、糸が生まれる割合）',bond:'左の部品の「右に来る相手」、右の部品の「左に来る相手」に寄る。無ければ上の部品の「下に来る相手」、それも無ければ表（Rule # はその種）'};
 const stateNames=()=>(S.P.off?['空']:[]).concat(S.P.states.map(x=>x.name));
 function ruleInfo(){ const R=S.R;
   if(S.RS){ $('ptable').textContent=S.c.split==='ids'?'部品ごとのルールは Map の欄。⚄ で全部の部品の種類と番号をまとめて引き直し、種類は部品ごとにメニューでも変えられる':'ブロックごとにルールが変わる（Types=same なら種類は Rule、番号はブロックごとに Rule # と Seed から）。⚄ Rule でまとめて引き直す'; $('pcode').placeholder='auto'; }
